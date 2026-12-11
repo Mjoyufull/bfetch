@@ -1,0 +1,17 @@
+project Bfetchspark is
+   Build := external ("BUILD", "../.blbs/bfetchspark");
+   type Build_Profile is ("debug", "release");
+   Profile : Build_Profile := external ("PROFILE", "release");
+   for Source_Dirs use (".", Build & "/generated");
+   for Object_Dir use Build & "/obj";
+   for Exec_Dir use Build;
+   for Main use ("bfetchspark.adb");
+   package Compiler is
+      case Profile is
+         when "debug" =>
+            for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnato", "-g", "-O0");
+         when "release" =>
+            for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnato", "-O2");
+      end case;
+   end Compiler;
+end Bfetchspark;
