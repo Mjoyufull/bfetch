@@ -1,0 +1,511 @@
+extern void*? blbs_open_dir(char* path);
+extern char*? blbs_next_dir(void* directory, int32* isDirectory);
+extern void blbs_close_dir(void* directory);
+extern int64 blbs_read_link(char* path, char* buffer, int64 capacity);
+extern int64 blbs_write_output(char[*] buffer, int64 length);
+
+
+enum Theme { Auto, Bedrock, Gentoo, Cachyos, Endeavouros }
+
+FILE*? readStream(string root, string path) {
+    var filename = StringBuf(root) + path;
+    return fopen(filename.cString(), "rb");
+}
+
+StringBuf readChunk(FILE* source, int capacity) {
+    var buffer = StringBuf(uninitializedSize = capacity);
+    var read = fread(cast<void*>(buffer.data()), 1, c_size_t(capacity), source);
+    return StringBuf(buffer.data(), int(read));
+}
+
+StringBuf readPrefix(string root, string path, int capacity) {
+    var input = readStream(root, path);
+    if !input { return StringBuf(); }
+    defer fclose(input!);
+    var result = readChunk(input, capacity);
+    var end = result.indexOf('\0') ?? result.size();
+    return StringBuf(result.substr(0..end));
+}
+
+string trim(string text) {
+    var first = 0;
+    var end = text.size();
+    while first < end && (text[first] == ' ' || text[first] == '\t' || text[first] == '\n' || text[first] == '\r') {
+        first++;
+    }
+    while end > first && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\n' || text[end - 1] == '\r') {
+        end--;
+    }
+    return text.substr(first..end);
+}
+
+string after(string text, string key) {
+    var start = text.indexOf(key);
+    if !start { return ""; }
+    var tail = text.substr(start! + key.size());
+    return trim(tail.substr(0..(tail.indexOf('\n') ?? tail.size())));
+}
+
+int64 number(string text, int64 radix) {
+    var digits = trim(text);
+    if radix == 16 && (digits.startsWith("0x") || digits.startsWith("0X")) {
+        digits = digits.substr(2);
+    }
+    var result = int64(0);
+    for byte in digits {
+        var digit = int64(16);
+        if byte >= '0' && byte <= '9' { digit = int64(byte - '0'); }
+        else if byte >= 'a' && byte <= 'f' { digit = int64(byte - 'a') + 10; }
+        else if byte >= 'A' && byte <= 'F' { digit = int64(byte - 'A') + 10; }
+        if digit >= radix { break; }
+        if result > (int64.max - digit) / radix { return 0; }
+        result = result * radix + digit;
+    }
+    return result;
+}
+
+StringBuf uptime(string text) {
+    if text.empty() { return StringBuf("Unknown"); }
+    var minutes = number(text, 10) / 60;
+    var hours = minutes / 60;
+    var result = StringBuf(capacity = 64);
+    if hours >= 24 {
+        result.append(hours / 24);
+        result.append("d ");
+    }
+    result.append(hours % 24);
+    result.append("h ");
+    result.append(minutes % 60);
+    result.append("m");
+    return result;
+}
+
+void appendFixed(StringBuf& result, int64 value, int64 divisor) {
+    var partial = value % divisor * 100;
+    var whole = value / divisor * 100 + partial / divisor;
+    var residue = partial % divisor;
+    if residue > divisor / 2 || (residue == divisor / 2 && whole % 2 == 1) {
+        whole++;
+    }
+    result.append(whole / 100);
+    result.append(".");
+    if whole % 100 < 10 { result.append("0"); }
+    result.append(whole % 100);
+}
+
+StringBuf memory(string text) {
+    if text.empty() { return StringBuf("Unknown"); }
+    var total = number(after(text, "MemTotal:"), 10);
+    var available = number(after(text, "MemAvailable:"), 10);
+    var result = StringBuf(capacity = 64);
+    appendFixed(result, total - min(total, available), 1048576);
+    result.append(" GiB / ");
+    appendFixed(result, total, 1048576);
+    result.append(" GiB");
+    return result;
+}
+
+int lastIndex(string text, char needle) {
+    var index = text.size();
+    while index > 0 {
+        index--;
+        if text[index] == needle { return index; }
+    }
+    return -1;
+}
+
+string basename(string text) {
+    return text.substr(lastIndex(text, '/') + 1);
+}
+
+int64 parent(string root, string path) {
+    var text = readPrefix(root, path, 511);
+    var last = lastIndex(text, ')');
+    if last < 0 || last + 4 >= text.size() { return 0; }
+    return number(text.substr(last + 4), 10);
+}
+
+StringBuf processName(string root, int64 id) {
+    var path = StringBuf(root) + "/proc/";
+    path.append(id);
+    path.append("/exe");
+    char[255] buffer = undefined;
+    var length = blbs_read_link(path.cString(), &buffer[0], buffer.size());
+    if length <= 0 || length > buffer.size() { return StringBuf(); }
+    return StringBuf(basename(string(&buffer[0], int(length))));
+}
+
+StringBuf terminal(string root) {
+    var selected = Process.getenv("TERM_PROGRAM");
+    if selected { return StringBuf(selected!); }
+    var id = parent(root, "/proc/self/stat");
+    if id > 0 {
+        var name = processName(root, id);
+        if name == "bash" || name == "zsh" || name == "fish" || name == "sh" {
+            var path = StringBuf("/proc/");
+            path.append(id);
+            path.append("/stat");
+            var ancestor = processName(root, parent(root, path));
+            if !ancestor.empty() { return ancestor; }
+            return StringBuf(Process.getenv("TERM") ?? "Unknown");
+        }
+        if !name.empty() { return name; }
+    }
+    return StringBuf(Process.getenv("TERM") ?? "Unknown");
+}
+
+int64 countDirectory(string root, string path, bool dpkg, bool categories) {
+    var filename = StringBuf(root) + path;
+    var directory = blbs_open_dir(filename.cString());
+    if !directory { return -1; }
+    defer blbs_close_dir(directory!);
+    var count = int64(0);
+    while true {
+        var isDirectory = int32(0);
+        var entry = blbs_next_dir(directory, &isDirectory);
+        if !entry { break; }
+        var name = string(entry!);
+        if name.empty() || name.first() == '.' { continue; }
+        if categories {
+            if isDirectory != 0 {
+                var child = StringBuf(path) + "/" + name;
+                count += max(int64(0), countDirectory(root, child, false, false));
+            }
+        } else if !dpkg || (name.size() > 5 && name.endsWith(".list")) {
+            count++;
+        }
+    }
+    return count;
+}
+
+int64 manifest(string root, string path, string key) {
+    var input = readStream(root, path);
+    if !input { return 0; }
+    defer fclose(input!);
+    var pending = StringBuf(capacity = 8205);
+    var count = int64(0);
+    while true {
+        var chunk = readChunk(input, 8192);
+        if chunk.empty() { return count; }
+        pending.append(string(chunk));
+        var start = 0;
+        while start < pending.size() {
+            var hit = string(pending).indexOf(key, start);
+            if !hit { break; }
+            start = hit! + key.size();
+            count++;
+        }
+        var carry = max(start, pending.size() - key.size() + 1);
+        var tail = StringBuf(pending.substr(carry));
+        pending.clear();
+        pending.append(string(tail));
+    }
+    return count;
+}
+
+void appendPackage(StringBuf& result, int64 count, string name) {
+    if count <= 0 { return; }
+    if !result.empty() { result.append(", "); }
+    result.append(count);
+    result.append(" (");
+    result.append(name);
+    result.append(")");
+}
+
+StringBuf packages(string root, Theme theme) {
+    var result = StringBuf(capacity = 255);
+    if theme == Theme.Gentoo {
+        var gentoo = countDirectory(root, "/var/db/pkg", false, true);
+        if gentoo >= 0 {
+            result.append(gentoo);
+            result.append(" (emerge)");
+            return result;
+        }
+    }
+    var flatpak = max(int64(0), countDirectory(root, "/var/lib/flatpak/app", false, false));
+    var nix = manifest(root, "/nix/var/nix/profiles/default/manifest.json", "\"active\":true") +
+        manifest(root, "/run/current-system/sw/manifest.json", "\"active\":true");
+    var home = Process.getenv("HOME");
+    if home {
+        var flat = StringBuf(home!) + "/.local/share/flatpak/app";
+        flatpak += max(int64(0), countDirectory(root, flat, false, false));
+        var profile = StringBuf(home!) + "/.nix-profile/manifest.json";
+        var installed = manifest(root, profile, "\"active\":true");
+        if installed == 0 {
+            profile = StringBuf(home!) + "/.nix-profile/manifest.nix";
+            installed = manifest(root, profile, "name = \"");
+        }
+        var manager = StringBuf(home!) + "/.local/state/nix/profiles/home-manager/manifest.json";
+        nix += installed + manifest(root, manager, "\"active\":true");
+    }
+    appendPackage(result, countDirectory(root, "/var/lib/pacman/local", false, false), "pacman");
+    appendPackage(result, countDirectory(root, "/var/lib/dpkg/info", true, false), "dpkg");
+    appendPackage(result, flatpak, "flatpak");
+    appendPackage(result, countDirectory(root, "/var/lib/snapd/snaps", false, false), "snap");
+    appendPackage(result, nix, "nix");
+    if result.empty() { result.append("Unknown"); }
+    return result;
+}
+
+StringBuf cpu(string root) {
+    var data = readPrefix(root, "/proc/cpuinfo", 4095);
+    var model = after(after(data, "model name"), ":");
+    if model.empty() { model = after(after(data, "Hardware"), ":"); }
+    if model.empty() { model = after(after(data, "Processor"), ":"); }
+    if model.empty() { return StringBuf("Unknown Processor"); }
+    string[] keywords = ["six-core", "eight-core", "quad-core", "twelve-core", "sixteen-core",
+        "24-core", "32-core", "64-core", "6-core", "8-core", "12-core", "16-core",
+        "-core", "core", "processor", "with radeon graphics", "with graphics"];
+    var lowered = model.toLower();
+    var result = StringBuf(capacity = 255);
+    var index = 0;
+    while index < model.size() && model[index] != '@' && result.size() < 192 {
+        var skip = 0;
+        for word in keywords {
+            if string(lowered).substr(index).startsWith(word) {
+                skip = word.size();
+                break;
+            }
+        }
+        if skip > 0 { index += skip; continue; }
+        var byte = model[index];
+        if byte != ' ' || (!result.empty() && result.last() != ' ') { result.push(byte); }
+        index++;
+    }
+    while !result.empty() {
+        var last = result.last();
+        if last != ' ' && last != '/' && last != '-' &&
+           !(last >= '0' && last <= '9' && result.size() > 1 && result[result.size() - 2] == ' ') {
+            break;
+        }
+        result.pop();
+    }
+    var online = readPrefix(root, "/sys/devices/system/cpu/online", 1023);
+    var threads = int64(0);
+    for part in online.split(',') {
+        if part.empty() { continue; }
+        var dash = part.indexOf('-');
+        var low = number(part, 10);
+        var high = dash ? number(part.substr(dash! + 1), 10) : low;
+        if high >= low && high < 1048576 { threads += high - low + 1; }
+    }
+    result.append(" (");
+    result.append(max(int64(1), threads));
+    result.append(")");
+    var hz = readPrefix(root, "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", 31);
+    var frequency = number(hz, 10);
+    if frequency > 100000 {
+        result.append(" @ ");
+        appendFixed(result, frequency, 1000000);
+        result.append(" GHz");
+    }
+    return result;
+}
+
+int64 pciId(string root, string directory, string key) {
+    var path = StringBuf(directory) + key;
+    var data = readPrefix(root, path, 15);
+    var id = number(data, 16);
+    return id <= 65535 ? id : 0;
+}
+
+bool nextLine(FILE* input, StringBuf& line) {
+    line.clear();
+    var count = 0;
+    while true {
+        var byte = fgetc(input);
+        if byte < 0 { return count > 0; }
+        if byte == '\n' { return true; }
+        if count < 4096 {
+            line.push(char(byte));
+            count++;
+        }
+    }
+    return false;
+}
+
+StringBuf amd(string root, int64 device, int64 revision) {
+    var input = readStream(root, "/usr/share/libdrm/amdgpu.ids");
+    if !input { return StringBuf(); }
+    defer fclose(input!);
+    var line = StringBuf(capacity = 256);
+    var result = StringBuf();
+    while result.empty() && nextLine(input, line) {
+        var pieces = line.split(',');
+        if pieces.size() >= 3 && number(pieces[0], 16) == device && number(pieces[1], 16) == revision {
+            result.append(trim(pieces[2]));
+        }
+    }
+    return result;
+}
+
+StringBuf pci(FILE* input, int64 vendor, int64 device, int64 subvendor, int64 subdevice) {
+    var line = StringBuf(capacity = 256);
+    var foundVendor = false;
+    var foundDevice = false;
+    var model = StringBuf();
+    while nextLine(input, line) {
+        if line.empty() || line.first() == '#' || line.first() == ' ' { continue; }
+        if line.first() != '\t' {
+            if foundVendor { break; }
+            foundVendor = line.size() >= 5 && line[4] == ' ' && number(line.substr(0..4), 16) == vendor;
+        } else if foundVendor && string(line).startsWith("\t\t") {
+            if foundDevice && subvendor > 0 && subdevice > 0 && line.size() >= 12 &&
+               number(line.substr(2..6), 16) == subvendor && number(line.substr(7..11), 16) == subdevice {
+                model.clear();
+                model.append(trim(line.substr(12)));
+                break;
+            }
+        } else if foundVendor {
+            if foundDevice { break; }
+            foundDevice = line.size() >= 6 && line[5] == ' ' && number(line.substr(1..5), 16) == device;
+            if foundDevice {
+                model.clear();
+                model.append(trim(line.substr(6)));
+            }
+        }
+    }
+    return model;
+}
+
+void appendHex(StringBuf& result, int64 id) {
+    string digits = "0123456789abcdef";
+    for divisor in [4096, 256, 16, 1] { result.push(digits[int(id / divisor % 16)]); }
+}
+
+StringBuf probeCard(string root, int card) {
+    var path = StringBuf("/sys/class/drm/card");
+    path.append(card);
+    path.append("/device/");
+    var vendorPath = StringBuf(path) + "vendor";
+    var data = readPrefix(root, vendorPath, 15);
+    if data.empty() {
+        var filename = StringBuf(path) + "uevent";
+        var event = readPrefix(root, filename, 65535);
+        var driver = StringBuf(after(event, "DRIVER="));
+        if !driver.empty() {
+            driver[0] = driver[0].toUpper();
+            return driver;
+        }
+        return StringBuf();
+    }
+    var vendor = number(data, 16);
+    if vendor <= 0 || vendor > 65535 { return StringBuf(); }
+    var device = pciId(root, path, "device");
+    string brand = vendor == 4318 ? "NVIDIA" : vendor == 4098 ? "AMD" : "";
+    if vendor == 4098 {
+        var specific = amd(root, device, pciId(root, path, "revision"));
+        if !specific.empty() { return specific; }
+    }
+    var ids = readStream(root, "/usr/share/hwdata/pci.ids");
+    if !ids { ids = readStream(root, "/usr/share/misc/pci.ids"); }
+    if !ids {
+        var fallback = brand.empty() ? StringBuf("GPU 0x") : StringBuf(brand) + " GPU 0x";
+        if brand.empty() {
+            appendHex(fallback, vendor);
+            fallback.append(":0x");
+        }
+        appendHex(fallback, device);
+        return fallback;
+    }
+    defer fclose(ids!);
+    var model = pci(ids, vendor, device, pciId(root, path, "subsystem_vendor"), pciId(root, path, "subsystem_device"));
+    if model.empty() { return brand.empty() ? StringBuf("Unknown GPU") : StringBuf(brand) + " GPU"; }
+    var name = string(model);
+    var open = name.indexOf('[');
+    if open {
+        var close = name.indexOf(']', open! + 1);
+        if close { name = name.substr(open! + 1..close!); }
+    }
+    name = name.substr(0..min(120, name.size()));
+    if brand.empty() || name.startsWith("A") || name.startsWith("N") { return StringBuf(name); }
+    return StringBuf(brand) + " " + name;
+}
+
+StringBuf gpu(string root) {
+    for card in 0..10 {
+        var name = probeCard(root, card);
+        if !name.empty() { return name; }
+    }
+    return StringBuf("Unknown GPU");
+}
+
+Theme detect(string release) {
+    var lower = release.toLower();
+    if string(lower).contains("cachyos") { return Theme.Cachyos; }
+    if string(lower).contains("gentoo") { return Theme.Gentoo; }
+    if string(lower).contains("bedrock") { return Theme.Bedrock; }
+    if string(lower).contains("endeavour") { return Theme.Endeavouros; }
+    return Theme.Bedrock;
+}
+
+int emit(string text) {
+    var written = int64(0);
+    while written < text.size() {
+        var pending = text.substr(int(written));
+        var count = blbs_write_output(pending.data(), pending.size());
+        if count <= 0 || count > pending.size() { return 1; }
+        written += count;
+    }
+    return 0;
+}
+
+int render(string art, List<StringBuf>& fields) {
+    var result = StringBuf(capacity = 16384);
+    var start = 0;
+    var field = 0;
+    for i in 0..art.size() {
+        if art[i] != '~' { continue; }
+        result.append(art.substr(start..i));
+        if field >= fields.size() { return 1; }
+        var value = string(fields[field]);
+        result.append(value.substr(0..min(value.size(), 255)));
+        field++;
+        start = i + 1;
+    }
+    if field != fields.size() { return 1; }
+    result.append(art.substr(start));
+    return emit(result);
+}
+
+int main(string[] args) {
+    var theme = Theme.Auto;
+    for i in 1..args.size() {
+        var arg = args[i];
+        if arg == "-v" || arg == "--version" { return emit("bfetch version 2.4.0-fastasf\n"); }
+        if arg == "-h" || arg == "--help" || arg == "--Help" {
+            var usage = StringBuf("Usage: ") + args[0] +
+                " [OPTIONS]\nOptions:\n  -v, --version    Show version\n  -h, --Help       Show this help\n" +
+                "  --gentoo         Force Gentoo mode\n  --cachyos        Force CachyOS mode\n" +
+                "  --endeavouros    Force EndeavourOS mode\n  --bedrock        Force Bedrock mode\n";
+            return emit(usage);
+        }
+        if arg == "--gentoo" { theme = Theme.Gentoo; }
+        else if arg == "--cachyos" { theme = Theme.Cachyos; }
+        else if arg == "--endeavouros" { theme = Theme.Endeavouros; }
+        else if arg == "--bedrock" { theme = Theme.Bedrock; }
+    }
+    var root = Process.getenv("BFETCH_ROOT") ?? "";
+    var release = readPrefix(root, "/etc/os-release", 1023);
+    if theme == Theme.Auto { theme = detect(release); }
+    var pretty = after(release, "PRETTY_NAME=\"");
+    var end = pretty.indexOf('"') ?? 0;
+    var distro = end > 0 ? pretty.substr(0..end) : "Linux";
+    var kernel = readPrefix(root, "/proc/sys/kernel/osrelease", 255);
+    var up = readPrefix(root, "/proc/uptime", 63);
+    var mem = readPrefix(root, "/proc/meminfo", 2047);
+    var values = List<StringBuf>(capacity = 10);
+    values.push(StringBuf(distro));
+    values.push(StringBuf(kernel.empty() ? "Unknown" : trim(kernel)));
+    values.push(uptime(up));
+    values.push(StringBuf(Process.getenv("XDG_CURRENT_DESKTOP") ?? (Process.getenv("DESKTOP_SESSION") ?? "Unknown")));
+    values.push(packages(root, theme));
+    values.push(terminal(root));
+    values.push(memory(mem));
+    values.push(StringBuf(basename(Process.getenv("SHELL") ?? "Unknown")));
+    values.push(cpu(root));
+    values.push(gpu(root));
+    return render(theme == Theme.Gentoo ? art_gentoo() :
+        theme == Theme.Cachyos ? art_cachyos() :
+        theme == Theme.Endeavouros ? art_endeavouros() : art_bedrock(), values);
+}
