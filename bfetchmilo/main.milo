@@ -1,0 +1,429 @@
+from "std/args" import { args }
+from "std/env" import { Env }
+from "std/fs" import { readDir, readLink }
+from "std/io" import { File, Reader, BufReader, IoError, writeStdout }
+from "./artwork" import { bedrock, cachyos, endeavouros, gentoo }
+
+fn open(root: &string, path: &string): Result<File, IoError> {
+    return File.openRead(root + path)
+}
+
+fn prefix(root: &string, path: &string, limit: i64): string {
+    match open(root, path) {
+        Result.Ok(opened) => {
+            var file = opened
+            match file.read(limit) {
+                Result.Ok(text) => { return text }
+                Result.Err(_) => { return "" }
+            }
+        }
+        Result.Err(_) => { return "" }
+    }
+}
+
+fn firstLine(text: &string): string {
+    return text.substr(0, text.indexOf("\n") ?? text.len)
+}
+
+fn after(text: &string, key: &string): string {
+    match text.indexOf(key) {
+        Option.Some(start) => { return firstLine(text.substr(start + key.len, text.len)).trim() }
+        Option.None => { return "" }
+    }
+}
+
+fn number(text: &string, radix: i64): i64 {
+    var start = 0
+    while start < text.len && (text[start] == ' ' || text[start] == '\t') {
+        start += 1
+    }
+    if radix == 16 && start + 1 < text.len && text[start] == '0' &&
+    (text[start + 1] == 'x' || text[start + 1] == 'X') {
+        start += 2
+    }
+    var value = 0
+    for i in start..text.len {
+        let c = text[i] as i64
+        let digit = if c >= 48 && c <= 57 { c - 48 } else if c >= 65 && c <= 70 { c - 55 } else if c >= 97 && c <= 102 { c - 87 } else { 16 }
+        if digit >= radix { break }
+        if value > (9223372036854775807 - digit) / radix { return 0 }
+        value = value * radix + digit
+    }
+    return value
+}
+
+fn uptime(root: &string): string {
+    let text = prefix(root, "/proc/uptime", 63)
+    if text.len == 0 { return "Unknown" }
+    let minutes = number(text, 10) / 60
+    let hours = minutes / 60
+    if hours >= 24 { return $"{hours / 24}d {hours % 24}h {minutes % 60}m" }
+    return $"{hours}h {minutes % 60}m"
+}
+
+fn fixed(value: i64, divisor: i64): string {
+    let fraction = (value % divisor) * 100
+    var whole = (value / divisor) * 100 + fraction / divisor
+    let residue = fraction % divisor
+    if residue > divisor / 2 || (residue == divisor / 2 && whole % 2 == 1) {
+        whole += 1
+    }
+    let part = whole % 100
+    return if part < 10 { $"{whole / 100}.0{part}" } else { $"{whole / 100}.{part}" }
+}
+
+fn memory(root: &string): string {
+    let data = prefix(root, "/proc/meminfo", 2047)
+    if data.len == 0 { return "Unknown" }
+    let total = number(after(data, "MemTotal:"), 10)
+    let available = number(after(data, "MemAvailable:"), 10)
+    let used = if total >= available { total - available } else { 0 }
+    return $"{fixed(used, 1048576)} GiB / {fixed(total, 1048576)} GiB"
+}
+
+fn basename(path: &string): string {
+    let slash = path.lastIndexOf("/") ?? -1
+    return path.substr(slash + 1, path.len)
+}
+
+fn parent(root: &string, process: &string): i64 {
+    let stat = prefix(root, $"/proc/{process}/stat", 511)
+    let closing = stat.lastIndexOf(")") ?? -1
+    if closing < 0 || closing + 4 >= stat.len { return 0 }
+    return number(stat.substr(closing + 4, stat.len), 10)
+}
+
+fn terminal(root: &string): string {
+    match Env.get("TERM_PROGRAM") {
+        Option.Some(name) => { return name }
+        Option.None => {}
+    }
+    let id = parent(root, "self")
+    if id > 0 {
+        match readLink($"{root}/proc/{id}/exe") {
+            Result.Ok(link) => {
+                let name = basename(link)
+                if name != "bash" && name != "zsh" && name != "fish" && name != "sh" { return name }
+                let ancestor = parent(root, $"{id}")
+                if ancestor > 0 {
+                    match readLink($"{root}/proc/{ancestor}/exe") {
+                        Result.Ok(path) => { return basename(path) }
+                        Result.Err(_) => {}
+                    }
+                }
+            }
+            Result.Err(_) => {}
+        }
+    }
+    return Env.get("TERM") ?? "Unknown"
+}
+
+fn countPackages(path: &string, dpkg: bool, gentoo: bool): Option<i64> {
+    match readDir(path) {
+        Result.Ok(entries) => {
+            var count = 0
+            for entry in entries {
+                if entry.name.len == 0 || entry.name[0] == '.' { continue }
+                if gentoo {
+                    if entry.isDir { count += countPackages($"{path}/{entry.name}", false, false) ?? 0 }
+                } else if !dpkg || (entry.name.len > 5 && entry.name.endsWith(".list")) {
+                    count += 1
+                }
+            }
+            return Option.Some(count)
+        }
+        Result.Err(_) => { return Option.None }
+    }
+}
+
+fn countManifest(root: &string, path: &string, key: &string): i64 {
+    match open(root, path) {
+        Result.Ok(opened) => {
+            var file = opened
+            var tail = ""
+            var count = 0
+            while true {
+                let next = match file.read(8192) {
+                    Result.Ok(text) => text
+                    Result.Err(_) => ""
+                }
+                if next.len == 0 { return count }
+                let chunk = tail + next
+                var start = 0
+                while start < chunk.len {
+                    let hit = chunk.indexOfFrom(key, start) ?? -1
+                    if hit < 0 { break }
+                    count += 1
+                    start = hit + key.len
+                }
+                let boundary = chunk.len - key.len + 1
+                if boundary > start { start = boundary }
+                tail = chunk.substr(start, chunk.len)
+            }
+        }
+        Result.Err(_) => { return 0 }
+    }
+}
+
+fn appendCount(out: &mut string, count: i64, package: &string): void {
+    if count == 0 { return }
+    if out.len > 0 { out.pushStr(", ") }
+    out.pushStr($"{count} ({package})")
+}
+
+fn packages(root: &string, mode: i32): string {
+    if mode == 1 {
+        match countPackages(root + "/var/db/pkg", false, true) {
+            Option.Some(n) => { return $"{n} (emerge)" }
+            Option.None => {}
+        }
+    }
+    let active = "\"active\":true"
+    var flatpak = countPackages(root + "/var/lib/flatpak/app", false, false) ?? 0
+    var nix = countManifest(root, "/nix/var/nix/profiles/default/manifest.json", active) +
+    countManifest(root, "/run/current-system/sw/manifest.json", active)
+    match Env.get("HOME") {
+        Option.Some(home) => {
+            flatpak += countPackages($"{root}{home}/.local/share/flatpak/app", false, false) ?? 0
+            let installed = countManifest(root, $"{home}/.nix-profile/manifest.json", active)
+            nix += if installed > 0 { installed } else { countManifest(root, $"{home}/.nix-profile/manifest.nix", "name = \"") }
+            nix += countManifest(root, $"{home}/.local/state/nix/profiles/home-manager/manifest.json", active)
+        }
+        Option.None => {}
+    }
+    var out = String.withCapacity(255)
+    appendCount(&mut out, countPackages(root + "/var/lib/pacman/local", false, false) ?? 0, "pacman")
+    appendCount(&mut out, countPackages(root + "/var/lib/dpkg/info", true, false) ?? 0, "dpkg")
+    appendCount(&mut out, flatpak, "flatpak")
+    appendCount(&mut out, countPackages(root + "/var/lib/snapd/snaps", false, false) ?? 0, "snap")
+    appendCount(&mut out, nix, "nix")
+    return if out.len > 0 { out } else { "Unknown" }
+}
+
+fn cpu(root: &string): string {
+    let info = prefix(root, "/proc/cpuinfo", 4095)
+    var model = after(after(info, "model name"), ":")
+    if model.len == 0 { model = after(after(info, "Hardware"), ":") }
+    if model.len == 0 { model = after(after(info, "Processor"), ":") }
+    if model.len == 0 { return "Unknown Processor" }
+    let key = ["Six-Core", "Eight-Core", "Quad-Core", "Twelve-Core", "Sixteen-Core", "24-Core", "32-Core", "64-Core", "6-Core", "8-Core", "12-Core", "16-Core", "-Core", "Core", "Processor", "with Radeon Graphics", "with Graphics"]
+    let pending = model.substr(0, model.indexOf("@") ?? model.len)
+    let lowered = pending.toLower()
+    var clean = String.withCapacity(255)
+    var i = 0
+    while i < pending.len && clean.len < 192 {
+        var skip = 0
+        for candidate in key {
+            if (lowered.indexOfFrom(candidate.toLower(), i) ?? -1) == i {
+                skip = candidate.len
+                break
+            }
+        }
+        if skip > 0 { i += skip; continue }
+        let byte = pending[i]
+        if byte != ' ' || (clean.len > 0 && clean[clean.len - 1] != ' ') { clean.push(byte) }
+        i += 1
+    }
+    while clean.len > 0 {
+        let last = clean[clean.len - 1]
+        if last != ' ' && last != '-' && last != '/' &&
+        !(last >= '0' && last <= '9' && clean.len > 1 && clean[clean.len - 2] == ' ') { break }
+        clean.truncate(clean.len - 1)
+    }
+    let online = prefix(root, "/sys/devices/system/cpu/online", 1023)
+    let cpus = online.split(",")
+    var threads = 0
+    for entry in cpus {
+        if entry.len == 0 { continue }
+        let low = number(entry, 10)
+        let high = match entry.indexOf("-") {
+            Option.Some(dash) => number(entry.substr(dash + 1, entry.len), 10)
+            Option.None => low
+        }
+        if high >= low && high < 1048576 { threads += high - low + 1 }
+    }
+    if threads == 0 { threads = 1 }
+    let frequency = number(prefix(root, "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", 31), 10)
+    if frequency > 100000 { return $"{clean} ({threads}) @ {fixed(frequency, 1000000)} GHz" }
+    return $"{clean} ({threads})"
+}
+
+fn readPciId(root: &string, path: &string): i64 {
+    let id = number(prefix(root, path, 15), 16)
+    return if id <= 65535 { id } else { 0 }
+}
+
+fn amd(root: &string, device: i64, revision: i64): string {
+    match open(root, "/usr/share/libdrm/amdgpu.ids") {
+        Result.Ok(file) => {
+            var reader = BufReader<File>.new(file)
+            while true {
+                let next: Option<string> = match reader.readLine() {
+                    Result.Ok(line) => line
+                    Result.Err(_) => Option.None
+                }
+                match next {
+                    Option.Some(line) => {
+                        let parts = line.split(",")
+                        if parts.len >= 3 && number(parts[0], 16) == device && number(parts[1], 16) == revision {
+                            return parts[2].trim()
+                        }
+                    }
+                    Option.None => { return "" }
+                }
+            }
+        }
+        Result.Err(_) => { return "" }
+    }
+}
+
+fn pci(file: File, vendor: i64, device: i64, subvendor: i64, subdevice: i64): string {
+    var reader = BufReader<File>.new(file)
+    var foundVendor = false
+    var foundDevice = false
+    var name = ""
+    while true {
+        let next: Option<string> = match reader.readLine() {
+            Result.Ok(line) => line
+            Result.Err(_) => Option.None
+        }
+        match next {
+            Option.Some(line) => {
+                if line.len == 0 || line[0] == '#' || line[0] == ' ' { continue }
+                if line[0] != '\t' {
+                    if foundVendor { break }
+                    foundVendor = line.len >= 5 && line[4] == ' ' && number(line.substr(0, 4), 16) == vendor
+                } else if foundVendor && line.startsWith("\t\t") {
+                    if foundDevice && subvendor > 0 && subdevice > 0 && line.len >= 12 &&
+                    number(line.substr(2, 6), 16) == subvendor && number(line.substr(7, 11), 16) == subdevice {
+                        return line.substr(12, line.len).trim()
+                    }
+                } else if foundVendor {
+                    if foundDevice { break }
+                    foundDevice = line.len >= 6 && line[5] == ' ' && number(line.substr(1, 5), 16) == device
+                    if foundDevice { name = line.substr(6, line.len).trim() }
+                }
+            }
+            Option.None => { break }
+        }
+    }
+    return name
+}
+
+fn hex4(id: i64): string {
+    let digits = "0123456789abcdef"
+    var value = String.withCapacity(4)
+    for divisor in [4096, 256, 16, 1] {
+        value.push(digits[(id / divisor) % 16])
+    }
+    return value
+}
+
+fn gpu(root: &string): string {
+    for i in 0..10 {
+        let path = $"/sys/class/drm/card{i}/device"
+        let probe = prefix(root, $"{path}/vendor", 15)
+        if probe.len == 0 {
+            let driver = after(prefix(root, $"{path}/uevent", 65535), "DRIVER=")
+            if driver.len > 0 { return driver.substr(0, 1).toUpper() + driver.substr(1, driver.len) }
+            continue
+        }
+        let vendor = number(probe, 16)
+        if vendor <= 0 || vendor > 65535 { continue }
+        let device = readPciId(root, $"{path}/device")
+        let brand = if vendor == 4318 { "NVIDIA" } else if vendor == 4098 { "AMD" } else { "" }
+        if vendor == 4098 {
+            let name = amd(root, device, readPciId(root, $"{path}/revision"))
+            if name.len > 0 { return name }
+        }
+        let ids: Result<File, IoError> = match open(root, "/usr/share/hwdata/pci.ids") {
+            Result.Ok(file) => Result.Ok(file)
+            Result.Err(_) => open(root, "/usr/share/misc/pci.ids")
+        }
+        match ids {
+            Result.Ok(file) => {
+                let subvendor = readPciId(root, $"{path}/subsystem_vendor")
+                let subdevice = readPciId(root, $"{path}/subsystem_device")
+                var name = pci(file, vendor, device, subvendor, subdevice)
+                if name.len == 0 { return if brand.len == 0 { "Unknown GPU" } else { $"{brand} GPU" } }
+                let opening = name.indexOf("[") ?? -1
+                if opening >= 0 {
+                    let closing = name.indexOfFrom("]", opening + 1) ?? -1
+                    if closing >= 0 { name = name.substr(opening + 1, closing) }
+                }
+                if name.len > 120 { name.truncate(120) }
+                if brand.len > 0 && !name.startsWith("A") && !name.startsWith("N") { return $"{brand} {name}" }
+                return name
+            }
+            Result.Err(_) => {
+                if brand.len > 0 { return $"{brand} GPU 0x{hex4(device)}" }
+                return $"GPU 0x{hex4(vendor)}:0x{hex4(device)}"
+            }
+        }
+    }
+    return "Unknown GPU"
+}
+
+fn render(template: &string, values: &Vec<string>): void {
+    var output = String.withCapacity(16384)
+    var field = 0
+    var start = 0
+    for i in 0..template.len {
+        if template[i] != 0 { continue }
+        output.pushStr(template.substr(start, i))
+        if field < values.len {
+            let end = if values[field].len < 255 { values[field].len } else { 255 }
+            output.pushStr(values[field].substr(0, end))
+        }
+        field += 1
+        start = i + 1
+    }
+    output.pushStr(template.substr(start, template.len))
+    writeStdout(output)
+}
+
+pub fn main(): i32 {
+    let argv = args()
+    var isProgram = true
+    var theme = -1 as i32
+    for arg in argv {
+        if isProgram { isProgram = false; continue }
+        if arg == "--version" || arg == "-v" {
+            writeStdout("bfetch version 2.4.0-fastasf\n")
+            return 0
+        }
+        if arg == "--help" || arg == "--Help" || arg == "-h" {
+            let usage = $"Usage: {argv[0]} [OPTIONS]\nOptions:\n  -v, --version    Show version\n  -h, --Help       Show this help\n  --gentoo         Force Gentoo mode\n  --cachyos        Force CachyOS mode\n  --endeavouros    Force EndeavourOS mode\n  --bedrock        Force Bedrock mode\n"
+            writeStdout(usage)
+            return 0
+        }
+        if arg == "--gentoo" { theme = 1 } else if arg == "--cachyos" { theme = 2 } else if arg == "--endeavouros" { theme = 3 } else if arg == "--bedrock" { theme = 0 }
+    }
+    let root = Env.get("BFETCH_ROOT") ?? ""
+    let info = prefix(root, "/etc/os-release", 1023)
+    let lower = info.toLower()
+    if theme < 0 {
+        theme = if lower.contains("cachyos") { 2 } else if lower.contains("gentoo") { 1 } else if lower.contains("bedrock") { 0 } else if lower.contains("endeavour") { 3 } else { 0 }
+    }
+    let tail = after(info, "PRETTY_NAME=\"")
+    let quote = tail.indexOf("\"") ?? 0
+    let distro = if quote > 0 { tail.substr(0, quote) } else { "Linux" }
+    let uname = firstLine(prefix(root, "/proc/sys/kernel/osrelease", 255))
+    let kernel = if uname.len > 0 { uname } else { "Unknown" }
+    let wm = Env.get("XDG_CURRENT_DESKTOP") ?? (Env.get("DESKTOP_SESSION") ?? "Unknown")
+    let shell = basename(Env.get("SHELL") ?? "Unknown")
+    var values: Vec<string> = Vec.withCapacity(10)
+    values.push(distro)
+    values.push(kernel)
+    values.push(uptime(root))
+    values.push(wm)
+    values.push(packages(root, theme))
+    values.push(terminal(root))
+    values.push(memory(root))
+    values.push(shell)
+    values.push(cpu(root))
+    values.push(gpu(root))
+    let art = if theme == 1 { gentoo() } else if theme == 2 { cachyos() } else if theme == 3 { endeavouros() } else { bedrock() }
+    render(art, values)
+    return 0
+}
