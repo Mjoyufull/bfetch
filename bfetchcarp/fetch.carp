@@ -1,0 +1,530 @@
+(relative-include "posix.h")
+
+(register open-dir (Fn [(Ptr CChar)] (Ptr ())) "blbs_open_dir")
+(register close-dir (Fn [(Ptr ())] ()) "blbs_close_dir")
+(register next-dir (Fn [(Ptr ()) (Ptr Int)] (Ptr CChar)) "blbs_next_dir")
+(register read-link (Fn [(Ptr CChar) (Ptr CChar) Long] Long) "blbs_read_link")
+(register write-output (Fn [(Ptr CChar) Long] Long) "blbs_write_output")
+
+(defn env [name fallback]
+  (match (IO.getenv name)
+    (Maybe.Nothing) @fallback
+    (Maybe.Just value) value))
+
+(defn part [s first end]
+  (if (and (>= first 0) (< first end) (<= end (String.length s)))
+    (let-do [length (- end first)
+             result (String.allocate length \x)]
+      (when (String.allocated? &result)
+        (for [i 0 length]
+          (String.string-set! &result i (String.char-at s (+ first i)))))
+      result)
+    @""))
+
+(defn tail [s first] (part s first (String.length s)))
+(defn at [s index] (Char.to-int (String.char-at s index)))
+(defn white? [c] (or (= c 32) (= c 9) (= c 10) (= c 13)))
+
+(defn trim [s]
+  (let-do [start 0
+           end (String.length s)]
+    (while (and (< start end) (white? (at s start)))
+      (set! start (+ start 1)))
+    (while (and (> end start) (white? (at s (- end 1))))
+      (set! end (- end 1)))
+    (part s start end)))
+
+(defn find-from [s byte start]
+  (let-do [i start
+           n (String.length s)]
+    (while (and (< i n) (not (= (at s i) byte)))
+      (set! i (+ i 1)))
+    i))
+
+(defn last-byte [s byte]
+  (let-do [i (- (String.length s) 1)]
+    (while (and (>= i 0) (not (= (at s i) byte)))
+      (set! i (- i 1)))
+    i))
+
+(defn after [s key]
+  (let [offset (String.index-of-string s key)]
+    (if (< offset 0)
+      @""
+      (let [start (+ offset (String.length key))]
+        (trim &(part s start (find-from s 10 start)))))))
+
+(defn number [s radix]
+  (let-do [i 0
+           n (String.length s)
+           reading true
+           result 0l]
+    (while (and (< i n) (white? (at s i)))
+      (set! i (+ i 1)))
+    (when (and (= radix 16l) (< (+ i 1) n) (= (at s i) 48)
+               (or (= (at s (+ i 1)) 120) (= (at s (+ i 1)) 88)))
+      (set! i (+ i 2)))
+    (while (and reading (< i n))
+      (let [c (at s i)
+            digit (Long.from-int
+                    (cond
+                      (and (>= c 48) (<= c 57)) (- c 48)
+                      (and (>= c 65) (<= c 70)) (- c 55)
+                      (and (>= c 97) (<= c 102)) (- c 87)
+                      16))]
+        (cond
+          (>= digit radix) (set! reading false)
+          (> result (/ (- Long.MAX digit) radix)) (do (set! result 0l) (set! reading false))
+          (do (set! result (+ (* result radix) digit)) (set! i (+ i 1))))))
+    result))
+
+(defn read-file [root path limit]
+  (let [full (String.append root path)]
+    (match (IO.open-file &full "rb")
+      (Result.Error _) @""
+      (Result.Success fd)
+      (let-do [bytes []
+               c (IO.Raw.fgetc fd)]
+        (while-do (and (> c 0) (< (Array.length &bytes) limit))
+          (set! bytes (Array.push-back bytes (Byte.from-int c)))
+          (set! c (if (< (Array.length &bytes) limit) (IO.Raw.fgetc fd) 0)))
+        (IO.Raw.fclose! fd)
+        (String.from-bytes &bytes)))))
+
+(defn fixed [value unit]
+  (let [residual (* (mod value unit) 100l)
+        base (+ (* (/ value unit) 100l) (/ residual unit))
+        remainder (mod residual unit)
+        rounded (if (or (> remainder (/ unit 2l))
+                        (and (= remainder (/ unit 2l)) (= (mod base 2l) 1l)))
+                  (+ base 1l)
+                  base)]
+    (fmt "%ld.%02ld" (/ rounded 100l) (mod rounded 100l))))
+
+(defn uptime [s]
+  (if (String.empty? s)
+    @"Unknown"
+    (let [minutes (/ (number s 10l) 60l)
+          hours (/ minutes 60l)]
+      (if (>= hours 24l)
+        (fmt "%ldd %ldh %ldm" (/ hours 24l) (mod hours 24l) (mod minutes 60l))
+        (fmt "%ldh %ldm" hours (mod minutes 60l))))))
+
+(defn memory [s]
+  (if (String.empty? s)
+    @"Unknown"
+    (let [total (number &(after s "MemTotal:") 10l)
+          available (number &(after s "MemAvailable:") 10l)
+          used (fixed (max 0l (- total available)) 1048576l)
+          size (fixed total 1048576l)]
+      (fmt "%s GiB / %s GiB" &used &size))))
+
+(defn basename [s] (tail s (+ (last-byte s 47) 1)))
+
+(defn parent [root path]
+  (let [stat (read-file root path 511)
+        close (last-byte &stat 41)]
+    (if (>= close 0) (number &(tail &stat (+ close 4)) 10l) 0l)))
+
+(defn process-name [root pid]
+  (let [path (fmt "%s/proc/%ld/exe" root pid)
+        buffer (String.allocate 255 \x)
+        count (read-link (String.cstr &path) (String.cstr &buffer) 255l)]
+    (if (and (> count 0l) (<= count 255l))
+      (basename &(part &buffer 0 (Long.to-int count)))
+      @"")))
+
+(defn terminal [root]
+  (match (IO.getenv "TERM_PROGRAM")
+    (Maybe.Just selected) selected
+    (Maybe.Nothing)
+    (let [pid (parent root "/proc/self/stat")
+          name (if (> pid 0l) (process-name root pid) @"")
+          candidate (if (or (= &name "sh") (= &name "bash") (= &name "zsh") (= &name "fish"))
+                      (let [path (fmt "/proc/%ld/stat" pid)
+                            ancestor (parent root &path)]
+                        (if (> ancestor 0l) (process-name root ancestor) @""))
+                      name)]
+      (if (String.empty? &candidate) (env "TERM" "Unknown") candidate))))
+
+(defn count-directory [root path dpkg? gentoo?]
+  (let [full (String.append root path)
+        dir (open-dir (String.cstr &full))]
+    (if (null? dir)
+      -1l
+      (let-do [count 0l
+               is-directory 0
+               item (next-dir dir (Pointer.address &is-directory))]
+        (while (not (null? item))
+          (let [name (String.from-cstr item)]
+            (do
+              (when (and (not (String.empty? &name)) (not (= (at &name 0) 46)))
+                (if gentoo?
+                  (when (not (= is-directory 0))
+                    (let [child (fmt "%s/%s" path &name)]
+                      (set! count (+ count (max 0l (count-directory root &child false false))))))
+                  (when (or (not dpkg?) (and (> (String.length &name) 5)
+                                            (String.ends-with? &name ".list")))
+                    (set! count (+ count 1l)))))
+              (set! item (next-dir dir (Pointer.address &is-directory))))))
+        (close-dir dir)
+        count))))
+
+(defn prefix-fallback [key matched]
+  (let-do [length (- matched 1)]
+    (while (and (> length 0)
+                (not (= &(part key 0 length) &(part key (- matched length) matched))))
+      (set! length (- length 1)))
+    length))
+
+(defn manifest-count [fd key]
+  (let [count 0l
+        matched 0
+        c (IO.Raw.fgetc fd)
+        length (String.length key)]
+    (do
+      (while (and (>= c 0) (> length 0))
+        (do
+          (while (and (> matched 0) (not (= c (at key matched))))
+            (set! matched (prefix-fallback key matched)))
+          (when (= c (at key matched))
+            (set! matched (+ matched 1)))
+          (when (= matched length)
+            (do
+              (set! count (+ count 1l))
+              (set! matched 0)))
+          (set! c (IO.Raw.fgetc fd))))
+      (IO.Raw.fclose! fd)
+      count)))
+
+(defn manifest [root path key]
+  (let [filename (String.append root path)]
+    (match (IO.open-file &filename "rb")
+      (Result.Error _) 0l
+      (Result.Success fd) (manifest-count fd key))))
+
+(defn with-package [s count label]
+  (if (> count 0l)
+    (fmt "%s%s%ld (%s)" s (if (String.empty? s) "" ", ") count label)
+    @s))
+
+(defn packages [root theme]
+  (let [emerge (if (= theme 2) (count-directory root "/var/db/pkg" false true) -1l)]
+    (if (>= emerge 0l)
+      (fmt "%ld (emerge)" emerge)
+      (let-do [home (env "HOME" "")
+               active @"\"active\":true"
+               flat (max 0l (count-directory root "/var/lib/flatpak/app" false false))
+               nix (+ (manifest root "/nix/var/nix/profiles/default/manifest.json" &active)
+                      (manifest root "/run/current-system/sw/manifest.json" &active))]
+        (when (not (String.empty? &home))
+          (let-do [user-flat (fmt "%s/.local/share/flatpak/app" &home)
+                   profile (fmt "%s/.nix-profile/manifest.json" &home)
+                   legacy (fmt "%s/.nix-profile/manifest.nix" &home)
+                   manager (fmt "%s/.local/state/nix/profiles/home-manager/manifest.json" &home)
+                   user (manifest root &profile &active)]
+            (set! flat (+ flat (max 0l (count-directory root &user-flat false false))))
+            (when (= user 0l) (set! user (manifest root &legacy "name = \"")))
+            (set! nix (+ nix (+ user (manifest root &manager &active))))))
+        (let [first (with-package "" (count-directory root "/var/lib/pacman/local" false false) "pacman")
+              second (with-package &first (count-directory root "/var/lib/dpkg/info" true false) "dpkg")
+              third (with-package &second flat "flatpak")
+              fourth (with-package &third (count-directory root "/var/lib/snapd/snaps" false false) "snap")
+              all (with-package &fourth nix "nix")]
+          (if (String.empty? &all) @"Unknown" all))))))
+
+(def cpu-noise [@"six-core" @"eight-core" @"quad-core" @"twelve-core" @"sixteen-core"
+                @"24-core" @"32-core" @"64-core" @"6-core" @"8-core" @"12-core" @"16-core"
+                @"-core" @"core" @"processor" @"with radeon graphics" @"with graphics"])
+
+(defn match-at? [s word start]
+  (let-do [i 0
+           length (String.length word)
+           room (- (String.length s) start)]
+    (when (<= length room)
+      (while (and (< i length) (= (at s (+ start i)) (at word i)))
+        (set! i (+ i 1))))
+    (= i length)))
+
+(defn cpu-brand [model]
+  (let-do [folded (String.ascii-to-lower model)
+           bytes []
+           i 0]
+    (while (and (< i (String.length model)) (< (Array.length &bytes) 192) (not (= (at model i) 64)))
+      (let-do [skip 0
+               size (Array.length &bytes)
+               byte (at model i)]
+        (for [j 0 (Array.length &cpu-noise)]
+          (when (= skip 0)
+            (let [word (Array.unsafe-nth &cpu-noise j)]
+              (when (match-at? &folded word i)
+                (set! skip (String.length word))))))
+        (if (> skip 0)
+          (set! i (+ i skip))
+          (do
+            (when (or (not (= byte 32))
+                      (and (> size 0) (not (= (Byte.to-int (copy (Array.unsafe-nth &bytes (- size 1)))) 32))))
+              (set! bytes (Array.push-back bytes (Byte.from-int byte))))
+            (set! i (+ i 1))))))
+    (let-do [size (Array.length &bytes)
+             trimming true]
+      (while (and (> size 0) trimming)
+        (let [c (Byte.to-int (copy (Array.unsafe-nth &bytes (- size 1))))]
+          (if (or (= c 32) (= c 47) (= c 45)
+                  (and (>= c 48) (<= c 57) (> size 1)
+                       (= (Byte.to-int (copy (Array.unsafe-nth &bytes (- size 2)))) 32)))
+            (set! size (- size 1))
+            (set! trimming false))))
+      (String.from-bytes &(Array.prefix &bytes size)))))
+
+(defn threads [online]
+  (let-do [count 0l
+           i 0]
+    (while (< i (String.length online))
+      (let-do [end (find-from online 44 i)
+               item (part online i end)
+               dash (find-from &item 45 0)
+               low (number &item 10l)
+               high (if (< dash (String.length &item)) (number &(tail &item (+ dash 1)) 10l) low)]
+        (when (and (>= high low) (< high 1048576l))
+          (set! count (+ count (+ (- high low) 1l))))
+        (set! i (+ end 1))))
+    (max count 1l)))
+
+(defn cpu [root]
+  (let [info (read-file root "/proc/cpuinfo" 4095)
+        proc (after &(after &info "model name") ":")
+        hardware (after &(after &info "Hardware") ":")
+        fallback (after &(after &info "Processor") ":")
+        model (cond (not (String.empty? &proc)) proc
+                    (not (String.empty? &hardware)) hardware
+                    fallback)]
+    (if (String.empty? &model)
+      @"Unknown Processor"
+      (let [online (read-file root "/sys/devices/system/cpu/online" 1023)
+            brand (cpu-brand &model)
+            clock (number &(read-file root "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq" 31) 10l)
+            cores (threads &online)]
+        (if (> clock 100000l)
+          (fmt "%s (%ld) @ %s GHz" &brand cores &(fixed clock 1000000l))
+          (fmt "%s (%ld)" &brand cores))))))
+
+(deftype Line [text String more Bool])
+
+(defn line [fd]
+  (let-do [bytes []
+           c (IO.Raw.fgetc fd)]
+    (while (and (>= c 0) (not (= c 10)))
+      (do
+        (when (< (Array.length &bytes) 4096)
+          (set! bytes (Array.push-back bytes (Byte.from-int c))))
+        (set! c (IO.Raw.fgetc fd))))
+    (Line.init (String.from-bytes &bytes) (or (= c 10) (> (Array.length &bytes) 0)))))
+
+(defn pci-id [root directory name]
+  (let [id (number &(read-file root &(String.append directory name) 15) 16l)]
+    (if (<= id 65535l) id 0l)))
+
+(defn amd [root device revision]
+  (let [path (String.append root "/usr/share/libdrm/amdgpu.ids")]
+    (match (IO.open-file &path "rb")
+      (Result.Error _) @""
+      (Result.Success fd)
+      (let-do [result @""
+               record (line fd)]
+        (while (and @(Line.more &record) (String.empty? &result))
+          (let-do [entry (Line.text &record)
+                   first (find-from entry 44 0)
+                   second (find-from entry 44 (+ first 1))]
+            (when (and (< second (String.length entry))
+                       (= (number &(part entry 0 first) 16l) device)
+                       (= (number &(part entry (+ first 1) second) 16l) revision))
+              (set! result (trim &(tail entry (+ second 1)))))
+            (set! record (line fd))))
+        (IO.Raw.fclose! fd)
+        result))))
+
+(defn lookup-pci [fd vendor device subvendor subdevice]
+  (let-do [vendor? false
+           device? false
+           done false
+           result @""
+           record (line fd)]
+    (while (and @(Line.more &record) (not done))
+      (let-do [name (Line.text &record)
+               length (String.length name)]
+        (when (> length 0)
+          (let [first (at name 0)]
+            (cond
+              (or (= first 35) (= first 32)) ()
+              (not (= first 9))
+              (if vendor?
+                (set! done true)
+                (set! vendor? (and (>= length 5) (= (at name 4) 32)
+                                   (= (number &(part name 0 4) 16l) vendor))))
+              (and vendor? (>= length 2) (= (at name 1) 9))
+              (when (and device? (> subvendor 0l) (> subdevice 0l) (>= length 12)
+                         (= (number &(part name 2 6) 16l) subvendor)
+                         (= (number &(part name 7 11) 16l) subdevice))
+                (do
+                  (set! result (trim &(tail name 12)))
+                  (set! done true)))
+              vendor?
+              (if device?
+                (set! done true)
+                (do
+                  (set! device? (and (>= length 6) (= (at name 5) 32)
+                                     (= (number &(part name 1 5) 16l) device)))
+                  (when device? (set! result (trim &(tail name 6))))))
+              ())))
+        (when (not done) (set! record (line fd)))))
+    (IO.Raw.fclose! fd)
+    result))
+
+(defn pci-label [model brand]
+  (if (String.empty? model)
+    (if (String.empty? brand) @"Unknown GPU" (fmt "%s GPU" brand))
+    (let [first (find-from model 91 0)
+          end (find-from model 93 (+ first 1))
+          name (if (< end (String.length model)) (part model (+ first 1) end) @model)
+          short (part &name 0 (min (String.length &name) 120))]
+      (if (or (String.empty? &short) (String.empty? brand) (= (at &short 0) 65) (= (at &short 0) 78))
+        short
+        (fmt "%s %s" brand &short)))))
+
+(defn gpu-card [root directory vendor]
+  (let [device (pci-id root directory "device")
+        brand (cond (= vendor 4098l) "AMD" (= vendor 4318l) "NVIDIA" "")
+        specific (if (= vendor 4098l) (amd root device (pci-id root directory "revision")) @"")]
+    (if (not (String.empty? &specific))
+      specific
+      (let [first (String.append root "/usr/share/hwdata/pci.ids")
+            other (String.append root "/usr/share/misc/pci.ids")
+            opened (match (IO.open-file &first "rb")
+                     (Result.Error _) (IO.open-file &other "rb")
+                     (Result.Success fd) (Result.Success fd))]
+        (match opened
+          (Result.Error _) (if (String.empty? brand)
+                             (fmt "GPU 0x%04lx:0x%04lx" vendor device)
+                             (fmt "%s GPU 0x%04lx" brand device))
+          (Result.Success fd)
+          (pci-label &(lookup-pci fd vendor device
+                         (pci-id root directory "subsystem_vendor")
+                         (pci-id root directory "subsystem_device")) brand))))))
+
+(defn gpu [root]
+  (let-do [card 0
+           display @""]
+    (while (and (< card 10) (String.empty? &display))
+      (let-do [dir (fmt "/sys/class/drm/card%d/device/" card)
+               raw (read-file root &(String.append &dir "vendor") 15)]
+        (if (String.empty? &raw)
+          (let [driver (after &(read-file root &(String.append &dir "uevent") 65535) "DRIVER=")]
+            (when (not (String.empty? &driver))
+              (do
+                (let [c (at &driver 0)]
+                  (when (and (>= c 97) (<= c 122))
+                    (String.string-set! &driver 0 (Char.from-int (- c 32)))))
+                (set! display driver))))
+          (let [vendor (number &raw 16l)]
+            (when (and (> vendor 0l) (<= vendor 65535l))
+              (set! display (gpu-card root &dir vendor)))))
+        (set! card (+ card 1))))
+    (if (String.empty? &display) @"Unknown GPU" display)))
+
+(defn detected-theme [release]
+  (let [lower (String.ascii-to-lower release)]
+    (cond
+      (>= (String.index-of-string &lower "cachyos") 0) 3
+      (>= (String.index-of-string &lower "gentoo") 0) 2
+      (>= (String.index-of-string &lower "bedrock") 0) 1
+      (>= (String.index-of-string &lower "endeavour") 0) 4
+      1)))
+
+(defn distro [release]
+  (let [name (after release "PRETTY_NAME=\"")
+        end (find-from &name 34 0)]
+    (if (and (> end 0) (< end (String.length &name)))
+      (part &name 0 end)
+      @"Linux")))
+
+(defn emit [s]
+  (let-do [length (Long.from-int (String.length s))
+           written 0l
+           ok true]
+    (while (and ok (< written length))
+      (let [remaining (- length written)
+            count (write-output (Pointer.add (String.cstr s) written) remaining)]
+        (if (and (> count 0l) (<= count remaining))
+          (set! written (+ written count))
+          (set! ok false))))
+    (if ok 0 1)))
+
+(defn render [art fields]
+  (let-do [length (- (String.length art) (Array.length fields))
+           start 0
+           cursor 0
+           result 1]
+    (for [i 0 (Array.length fields)]
+      (set! length (+ length (String.length (Array.unsafe-nth fields i)))))
+    (let [output (String.allocate length \x)]
+      (when (String.allocated? &output)
+        (do
+          (for [i 0 (Array.length fields)]
+            (let-do [marker (find-from art 126 start)
+                     prefix (part art start marker)
+                     field (Array.unsafe-nth fields i)]
+              (String.string-set-at! &output cursor &prefix)
+              (set! cursor (+ cursor (String.length &prefix)))
+              (String.string-set-at! &output cursor field)
+              (set! cursor (+ cursor (String.length field)))
+              (set! start (+ marker 1))))
+          (String.string-set-at! &output cursor &(tail art start))
+          (set! result (emit &output)))))
+    result))
+
+(defn field [s] (part s 0 (min 255 (String.length s))))
+
+(defn fetch [theme]
+  (let [root (env "BFETCH_ROOT" "")
+        release (read-file &root "/etc/os-release" 1023)
+        selected (if (= theme 0) (detected-theme &release) theme)
+        kernel (trim &(read-file &root "/proc/sys/kernel/osrelease" 255))
+        desktop (env "DESKTOP_SESSION" "Unknown")
+        fields [(field &(distro &release))
+                (if (String.empty? &kernel) @"Unknown" kernel)
+                (uptime &(read-file &root "/proc/uptime" 63))
+                (field &(env "XDG_CURRENT_DESKTOP" &desktop))
+                (packages &root selected)
+                (field &(terminal &root))
+                (memory &(read-file &root "/proc/meminfo" 2047))
+                (field &(basename &(env "SHELL" "Unknown")))
+                (cpu &root)
+                (field &(gpu &root))]]
+    (cond
+      (= selected 2) (render art-gentoo &fields)
+      (= selected 3) (render art-cachyos &fields)
+      (= selected 4) (render art-endeavouros &fields)
+      (render art-bedrock &fields))))
+
+(def help " [OPTIONS]\nOptions:\n  -v, --version    Show version\n  -h, --Help       Show this help\n  --gentoo         Force Gentoo mode\n  --cachyos        Force CachyOS mode\n  --endeavouros    Force EndeavourOS mode\n  --bedrock        Force Bedrock mode\n")
+
+(defn main []
+  (let-do [action 0
+           theme 0]
+    (for [i 1 (StaticArray.length &System.args)]
+      (when (= action 0)
+        (let [arg (StaticArray.unsafe-nth &System.args i)]
+          (cond
+            (or (= arg "-v") (= arg "--version")) (set! action 1)
+            (or (= arg "-h") (= arg "--help") (= arg "--Help")) (set! action 2)
+            (= arg "--bedrock") (set! theme 1)
+            (= arg "--gentoo") (set! theme 2)
+            (= arg "--cachyos") (set! theme 3)
+            (= arg "--endeavouros") (set! theme 4)
+            ()))))
+    (cond
+      (= action 1) (emit "bfetch version 2.4.0-fastasf\n")
+      (= action 2) (let [command (StaticArray.unsafe-nth &System.args 0)]
+                       (emit &(fmt "Usage: %s%s" command help)))
+      (fetch theme))))
