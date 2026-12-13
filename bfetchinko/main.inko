@@ -1,0 +1,705 @@
+import artwork (BEDROCK, CACHYOS, ENDEAVOUROS, GENTOO)
+import std.bytes (Bytes)
+import std.env
+import std.fs.file (ReadOnlyFile)
+import std.fs.path (Path)
+import std.io (BufferedReader)
+import std.stdio (Stdout)
+
+let UNKNOWN = 'Unknown'
+let HELP = ' [OPTIONS]\nOptions:\n  -v, --version    Show version\n  -h, --Help       Show this help\n  --gentoo         Force Gentoo mode\n  --cachyos        Force CachyOS mode\n  --endeavouros    Force EndeavourOS mode\n  --bedrock        Force Bedrock mode\n'
+
+fn extern readlink(
+  path: Pointer[Uint8],
+  buffer: Pointer[Uint8],
+  capacity: Uint64,
+) -> Int
+
+fn read(root: String, path: String, limit: Int) -> String {
+  match ReadOnlyFile.new('${root}${path}') {
+    case Ok(file) -> {
+      let bytes = ByteArray.with_capacity(
+        (if limit < 4096 { limit } else { 4096 }),
+      )
+
+      match file.read(bytes, size: limit) {
+        case Ok(_) -> bytes.into_string
+        case Error(_) -> ''
+      }
+    }
+    case Error(_) -> ''
+  }
+}
+
+fn after(text: String, key: String) -> String {
+  match text.split_once(key) {
+    case Some((_, suffix)) -> {
+      match suffix.split_once('\n') {
+        case Some((line, _)) -> line.trim.to_string
+        case None -> suffix.trim.to_string
+      }
+    }
+    case None -> ''
+  }
+}
+
+fn number[B: Bytes](text: ref B, base: Int) -> Int {
+  let mut i = 0
+
+  while i < text.size and (text.get(i).or(0) == 32 or text.get(i).or(0) == 9) {
+    i += 1
+  }
+
+  let marker = text.get(i + 1).or(0)
+
+  if
+    base == 16 and text.get(i).or(0) == 48 and (marker == 120 or marker == 88)
+  {
+    i += 2
+  }
+
+  let mut result = 0
+
+  while i < text.size {
+    let ch = text.get(i).or_panic
+    let d = if ch >= 48 and ch <= 57 {
+      ch - 48
+    } else if ch >= 65 and ch <= 70 {
+      ch - 55
+    } else if ch >= 97 and ch <= 102 {
+      ch - 87
+    } else {
+      break
+    }
+
+    if d >= base { break }
+
+    result = match result.checked_mul(base).then(fn (n) { n.checked_add(d) }) {
+      case Some(n) -> n
+      case None -> return 0
+    }
+    i += 1
+  }
+
+  result
+}
+
+fn rounded(value: Int, unit: Int) -> Int {
+  let residual = (value % unit) * 100
+  let base = ((value / unit) * 100) + (residual / unit)
+  let remainder = residual % unit
+
+  if remainder > (unit / 2) or (remainder == (unit / 2) and (base % 2) == 1) {
+    base + 1
+  } else {
+    base
+  }
+}
+
+fn fixed(value: Int) -> String {
+  let fraction = value % 100
+  let zero = if fraction < 10 { '0' } else { '' }
+
+  '${value / 100}.${zero}${fraction}'
+}
+
+fn uptime(input: String) -> String {
+  if input.empty? { return UNKNOWN }
+
+  let minutes = number(input, base: 10) / 60
+  let hours = minutes / 60
+  let prefix = if hours >= 24 { '${hours / 24}d ' } else { '' }
+
+  '${prefix}${hours % 24}h ${minutes % 60}m'
+}
+
+fn memory(input: String) -> String {
+  if input.empty? { return UNKNOWN }
+
+  let total = number(after(input, key: 'MemTotal:'), base: 10)
+  let available = number(after(input, key: 'MemAvailable:'), base: 10)
+  let used = fixed(
+    rounded(
+      (if total >= available { total - available } else { 0 }),
+      unit: 1048576,
+    ),
+  )
+  let size = fixed(rounded(total, unit: 1048576))
+
+  '${used} GiB / ${size} GiB'
+}
+
+fn directory_count(path: Path, dpkg: Bool, gentoo: Bool) -> Option[Int] {
+  let list = match path.list {
+    case Ok(entries) -> entries
+    case Error(_) -> return Option.None
+  }
+  let mut total = 0
+
+  for entry in list {
+    match entry {
+      case Ok(item) -> {
+        let name = item.path.tail
+
+        if name.starts_with?('.') { next }
+
+        if gentoo {
+          if item.path.directory? {
+            total += directory_count(
+              item.path.clone,
+              dpkg: false,
+              gentoo: false,
+            )
+              .or(0)
+          }
+        } else if !dpkg or (name.size > 5 and name.ends_with?('.list')) {
+          total += 1
+        }
+      }
+      case Error(_) -> {}
+    }
+  }
+
+  Option.Some(total)
+}
+
+fn count(root: String, path: String, dpkg: Bool) -> Int {
+  directory_count(Path.new('${root}${path}'), dpkg, gentoo: false).or(0)
+}
+
+fn manifest(root: String, path: String, key: String) -> Int {
+  let file = match ReadOnlyFile.new('${root}${path}') {
+    case Ok(value) -> value
+    case Error(_) -> return 0
+  }
+  let data = ByteArray.with_capacity(8205)
+  let mut matches = 0
+
+  loop {
+    let length = file.read(data, size: 8192).or(0)
+
+    if length == 0 { return matches }
+
+    let mut cursor = 0
+
+    loop {
+      match data.index_of(key, starting_at: cursor) {
+        case Some(position) -> {
+          matches += 1
+          cursor = position + key.size
+        }
+        case None -> break
+      }
+    }
+
+    let threshold = (data.size - key.size) + 1
+    let carry_start = if cursor >= threshold { cursor } else { threshold }
+    let tail = data.slice(carry_start, data.size).to_byte_array
+
+    data.clear
+    data.append(tail)
+  }
+}
+
+fn packages(root: String, theme: String) -> String {
+  if theme == 'gentoo' {
+    match
+      directory_count(Path.new('${root}/var/db/pkg'), dpkg: false, gentoo: true)
+    {
+      case Some(value) -> return '${value} (emerge)'
+      case None -> {}
+    }
+  }
+
+  let home = env.get('HOME').or('')
+  let mut flatpak = count(root, path: '/var/lib/flatpak/app', dpkg: false)
+  let active = '"active":true'
+  let mut nix = manifest(
+    root,
+    path: '/nix/var/nix/profiles/default/manifest.json',
+    key: active,
+  )
+    + manifest(root, path: '/run/current-system/sw/manifest.json', key: active)
+
+  if !home.empty? {
+    flatpak += count(
+      root,
+      path: '${home}/.local/share/flatpak/app',
+      dpkg: false,
+    )
+
+    let user = manifest(
+      root,
+      path: '${home}/.nix-profile/manifest.json',
+      key: active,
+    )
+
+    nix += if user > 0 {
+      user
+    } else {
+      manifest(root, path: '${home}/.nix-profile/manifest.nix', key: 'name = "')
+    }
+    nix += manifest(
+      root,
+      path: '${home}/.local/state/nix/profiles/home-manager/manifest.json',
+      key: active,
+    )
+  }
+
+  let counts = [
+    count(root, path: '/var/lib/pacman/local', dpkg: false),
+    count(root, path: '/var/lib/dpkg/info', dpkg: true),
+    flatpak,
+    count(root, path: '/var/lib/snapd/snaps', dpkg: false),
+    nix,
+  ]
+  let names = ['pacman', 'dpkg', 'flatpak', 'snap', 'nix']
+  let result = ByteArray.with_capacity(255)
+  let mut i = 0
+
+  while i < names.size {
+    let n = counts.get(i).or_panic
+
+    if n > 0 {
+      if !result.empty? { result.append(', ') }
+
+      result.append('${n} (${names.get(i).or_panic})')
+    }
+
+    i += 1
+  }
+
+  if result.empty? { UNKNOWN } else { result.into_string }
+}
+
+fn cpu(root: String) -> String {
+  let info = read(root, path: '/proc/cpuinfo', limit: 4095)
+  let mut name = after(after(info, key: 'model name'), key: ':')
+
+  if name.empty? { name = after(after(info, key: 'Hardware'), key: ':') }
+
+  if name.empty? { return 'Unknown Processor' }
+
+  let mut brand = name.split('@').next.get.trim.to_string
+
+  for
+    key
+  in
+    [
+      'Six-Core',
+      'Eight-Core',
+      'Quad-Core',
+      'Twelve-Core',
+      'Sixteen-Core',
+      '24-Core',
+      '32-Core',
+      '64-Core',
+      '6-Core',
+      '8-Core',
+      '12-Core',
+      '16-Core',
+      '-Core',
+      'Core',
+      'Processor',
+      'with Radeon Graphics',
+      'with Graphics',
+    ]
+  {
+    brand = brand.replace(key, with: '')
+  }
+
+  while brand.contains?('  ') { brand = brand.replace('  ', with: ' ') }
+
+  brand = brand.trim.to_string
+
+  let mut threads = 0
+
+  for
+    item
+  in
+    read(root, path: '/sys/devices/system/cpu/online', limit: 1023).split(',')
+  {
+    let low = number(item, base: 10)
+    let high = match item.split_once('-') {
+      case Some((_, end)) -> number(end, base: 10)
+      case None -> low
+    }
+
+    if !item.empty? and high >= low and high < 1048576 {
+      threads += high - low + 1
+    }
+  }
+
+  let hz = number(
+    read(
+      root,
+      path: '/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq',
+      limit: 31,
+    ),
+    base: 10,
+  )
+  let name = '${brand} (${if threads == 0 { 1 } else { threads }})'
+
+  if hz > 100000 {
+    '${name} @ ${fixed(rounded(hz, unit: 1000000))} GHz'
+  } else {
+    name
+  }
+}
+
+fn gpu_id(path: String, root: String) -> Int {
+  let id = number(read(root, path, limit: 15), base: 16)
+
+  if id > 65535 { 0 } else { id }
+}
+
+fn amd_name(root: String, device: Int, revision: Int) -> Option[String] {
+  let file = try ReadOnlyFile.new('${root}/usr/share/libdrm/amdgpu.ids').ok
+  let reader = BufferedReader.new(file)
+  let bytes = ByteArray.with_capacity(256)
+
+  loop {
+    if reader.read_line(bytes, inclusive: true).or(0) == 0 {
+      return Option.None
+    }
+
+    let mut parts = bytes.to_slice.split(',')
+
+    match parts.next {
+      case Some(id) -> {
+        match parts.next {
+          case Some(rev) -> {
+            if
+              number(id, base: 16) == device
+                and number(rev, base: 16) == revision
+            {
+              let name = parts.next.map(fn (tail) { tail.trim.to_string })
+
+              return name
+            }
+          }
+          case None -> {}
+        }
+      }
+      case None -> {}
+    }
+
+    bytes.clear
+  }
+}
+
+fn hardware_name(
+  root: String,
+  vendor: Int,
+  device: Int,
+  subvendor: Int,
+  subdevice: Int,
+) -> Result[String, Nil] {
+  let file = match ReadOnlyFile.new('${root}/usr/share/hwdata/pci.ids') {
+    case Ok(value) -> value
+    case Error(_) -> {
+      try ReadOnlyFile.new('${root}/usr/share/misc/pci.ids').map_error(fn (_) {
+        nil
+      })
+    }
+  }
+  let reader = BufferedReader.new(file)
+  let bytes = ByteArray.with_capacity(256)
+  let mut matching_vendor = false
+  let mut matching_device = false
+  let mut model = ''
+
+  loop {
+    let length = reader.read_line(bytes, inclusive: true).or(0)
+
+    if length == 0 { break }
+
+    if
+      bytes.get(0).or(0) == 10
+        or bytes.starts_with?('#')
+        or bytes.starts_with?(' ')
+    {
+      bytes.clear
+      next
+    }
+
+    if !bytes.starts_with?('	') {
+      if matching_vendor { break }
+
+      matching_vendor = length >= 5
+        and (bytes.get(4).or(0) == 32)
+        and number(bytes.slice(0, 4), base: 16) == vendor
+    } else if matching_vendor and bytes.starts_with?('		') {
+      if
+        matching_device
+          and subvendor != 0
+          and subdevice != 0
+          and length >= 12
+          and number(bytes.slice(2, 6), base: 16) == subvendor
+          and number(bytes.slice(7, 11), base: 16) == subdevice
+      {
+        model = bytes.slice(12, length).trim.to_string
+        break
+      }
+    } else if matching_vendor {
+      if matching_device { break }
+
+      matching_device = length >= 6
+        and (bytes.get(5).or(0) == 32)
+        and number(bytes.slice(1, 5), base: 16) == device
+
+      if matching_device { model = bytes.slice(6, length).trim.to_string }
+    }
+
+    bytes.clear
+  }
+
+  Result.Ok(model)
+}
+
+fn hex4(value: Int) -> String {
+  let digits = value.format(16)
+  let zero = '0000'
+
+  '${zero.slice(0, 4 - digits.size)}${digits}'
+}
+
+fn gpu(root: String) -> String {
+  let mut card = 0
+
+  while card < 10 {
+    let path = '/sys/class/drm/card${card}/device'
+    let vendor_file = read(root, path: '${path}/vendor', limit: 15)
+    let vendor = number(vendor_file, base: 16)
+
+    card += 1
+
+    if vendor_file.empty? {
+      let driver = after(
+        read(root, path: '${path}/uevent', limit: 65535),
+        key: 'DRIVER=',
+      )
+
+      if !driver.empty? {
+        return '${driver.slice(0, 1).to_string.to_upper}${driver.slice(1, driver.size)}'
+      }
+
+      next
+    }
+
+    if vendor <= 0 or vendor > 65535 { next }
+
+    let device = gpu_id(path: '${path}/device', root: root)
+    let brand = if vendor == 4318 {
+      'NVIDIA'
+    } else if vendor == 4098 {
+      'AMD'
+    } else {
+      ''
+    }
+
+    if vendor == 4098 {
+      match
+        amd_name(
+          root,
+          device,
+          revision: gpu_id(path: '${path}/revision', root: root),
+        )
+      {
+        case Some(name) -> return name
+        case None -> {}
+      }
+    }
+
+    let model = match
+      hardware_name(
+        root,
+        vendor,
+        device,
+        subvendor: gpu_id(path: '${path}/subsystem_vendor', root: root),
+        subdevice: gpu_id(path: '${path}/subsystem_device', root: root),
+      )
+    {
+      case Ok(value) -> value
+      case Error(_) -> {
+        if brand.empty? { return 'GPU 0x${hex4(vendor)}:0x${hex4(device)}' }
+
+        return '${brand} GPU 0x${hex4(device)}'
+      }
+    }
+
+    if model.empty? {
+      if brand.empty? { return 'Unknown GPU' }
+
+      return '${brand} GPU'
+    }
+
+    let model = match model.split_once('[') {
+      case Some((_, tail)) -> {
+        match tail.split_once(']') {
+          case Some((name, _)) -> name.to_string
+          case None -> model
+        }
+      }
+      case None -> model
+    }
+    let name = model.slice(0, if model.size < 120 { model.size } else { 120 })
+
+    if brand.empty? or name.starts_with?('A') or name.starts_with?('N') {
+      return name.to_string
+    }
+
+    return '${brand} ${name}'
+  }
+
+  'Unknown GPU'
+}
+
+fn parent_id(root: String, process: String) -> Int {
+  let stat = read(root, path: '/proc/${process}/stat', limit: 511)
+  let fields = stat.split(')').last.map(fn (rest) { rest.trim.to_string }).or(
+    '',
+  )
+
+  match fields.split_once(' ') {
+    case Some((_, tail)) -> number(tail, base: 10)
+    case None -> 0
+  }
+}
+
+fn process_name(root: String, id: Int) -> String {
+  let path = '${root}/proc/${id}/exe'
+  let mut target = ByteArray.with_capacity(255)
+
+  target.resize(255, value: 0)
+
+  let size = readlink(path.pointer, target.pointer, 255 as Uint64)
+
+  if size <= 0 or size > 255 { return '' }
+
+  Path.new(target.slice(0, size).to_string).tail.to_string
+}
+
+fn terminal(root: String) -> String {
+  match env.get('TERM_PROGRAM') {
+    case Ok(name) -> return name
+    case Error(_) -> {}
+  }
+
+  let id = parent_id(root, process: 'self')
+
+  if id > 0 {
+    let name = process_name(root, id)
+
+    if name == 'bash' or name == 'zsh' or name == 'fish' or name == 'sh' {
+      let id = parent_id(root, process: '${id}')
+
+      if id > 0 {
+        let parent = process_name(root, id)
+
+        if !parent.empty? { return parent }
+      }
+    } else if !name.empty? {
+      return name
+    }
+  }
+
+  env.get('TERM').or(UNKNOWN)
+}
+
+type async Main {
+  fn async main {
+    let root = env.get('BFETCH_ROOT').or('')
+    let mut theme = ''
+    let out = Stdout.new
+
+    for arg in env.arguments {
+      match arg {
+        case '-v' or '--version' -> {
+          out.write('bfetch version 2.4.0-fastasf\n').or_panic
+          return
+        }
+        case '-h' or '--help' or '--Help' -> {
+          let raw = read('', path: '/proc/self/cmdline', limit: 16384)
+          let command = raw
+            .split('\0')
+            .next
+            .map(fn (first) { first.to_string })
+            .or('bfetchinko')
+
+          out.write('Usage: ${command}${HELP}').or_panic
+          return
+        }
+        case '--gentoo' -> theme = 'gentoo'
+        case '--bedrock' -> theme = 'bedrock'
+        case '--cachyos' -> theme = 'cachyos'
+        case '--endeavouros' -> theme = 'endeavouros'
+        case _ -> {}
+      }
+    }
+
+    let info = read(root, path: '/etc/os-release', limit: 1023)
+    let lowered = info.to_lower
+
+    if theme.empty? {
+      theme = if lowered.contains?('cachyos') {
+        'cachyos'
+      } else if lowered.contains?('gentoo') {
+        'gentoo'
+      } else if lowered.contains?('bedrock') {
+        'bedrock'
+      } else if lowered.contains?('endeavour') {
+        'endeavouros'
+      } else {
+        'bedrock'
+      }
+    }
+
+    let art = match theme {
+      case 'gentoo' -> GENTOO
+      case 'cachyos' -> CACHYOS
+      case 'endeavouros' -> ENDEAVOUROS
+      case _ -> BEDROCK
+    }
+    let distro = match after(info, key: 'PRETTY_NAME="').split_once('"') {
+      case Some((name, _)) if !name.empty? -> name.to_string
+      case _ -> 'Linux'
+    }
+    let kernel = read(root, path: '/proc/sys/kernel/osrelease', limit: 255)
+      .trim
+      .to_string
+    let shell = env.get('SHELL').or(UNKNOWN)
+    let fields = [
+      distro,
+      if kernel.empty? { UNKNOWN } else { kernel },
+      uptime(read(root, path: '/proc/uptime', limit: 63)),
+      env.get('XDG_CURRENT_DESKTOP').or_else(fn (_) {
+        env.get('DESKTOP_SESSION').or(UNKNOWN)
+      }),
+      packages(root, theme),
+      terminal(root),
+      memory(read(root, path: '/proc/meminfo', limit: 2047)),
+      shell.split('/').last.get.to_string,
+      cpu(root),
+      gpu(root),
+    ]
+    let buffer = ByteArray.with_capacity(16384)
+    let mut index = 0
+
+    for chunk in art.split('\0') {
+      buffer.append(chunk)
+
+      if index < fields.size {
+        let field = fields.get(index).or_panic
+
+        buffer.append(
+          field.slice(0, (if field.size < 255 { field.size } else { 255 })),
+        )
+      }
+
+      index += 1
+    }
+
+    out.write(buffer).or_panic
+  }
+}
