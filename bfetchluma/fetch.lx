@@ -1,0 +1,731 @@
+@module "main"
+@use "std_io" as IO
+@use "std_libc" as C
+@use "bfetch_art" as ART
+@link("libbfetchposix.a")
+
+const blbs_open_dir -> fn (path: *byte) *void;
+const blbs_next_dir -> fn (directory: *void, category: *i32) *byte;
+const blbs_close_dir -> fn (directory: *void) void;
+const blbs_get_byte -> fn (stream: *void) i32;
+const blbs_read_link -> fn (path: *byte, dest: *byte, capacity: i64) i64;
+const blbs_write_output -> fn (data: *byte, size: i64) i64;
+
+const View -> struct {
+    data: *byte,
+    len: i64,
+};
+
+const Buffer -> struct {
+    data: *byte,
+    len: i64,
+    cap: i64,
+};
+
+const Field -> struct {
+    data: [byte; 256],
+};
+
+const MINUS: byte = cast<byte>(45);
+const ZERO: byte = cast<byte>(0);
+const LF: byte = cast<byte>(10);
+const TAB: byte = cast<byte>(9);
+const MAX_I64: i64 = 9223372036854775807;
+
+const make_buffer -> fn (data: *byte, cap: i64) Buffer {
+    data[0] = ZERO;
+    return Buffer {data: data, len: 0, cap: cap};
+}
+
+const string_view -> fn (data: *byte) View {
+    if (data == cast<*byte>(0)) { return View {data: "", len: 0}; }
+    return View {data: data, len: C::strlen(data)};
+}
+
+const from_env -> fn (name: *byte, fallback: *byte) *byte {
+    let value: *byte = C::getenv(name);
+    if (value == cast<*byte>(0)) { return fallback; }
+    return value;
+}
+
+const view -> fn (b: *Buffer) View {
+    return View {data: b.data, len: b.len};
+}
+
+const slice -> fn (s: View, start: i64, end: i64) View {
+    if (start < 0 || end <= start || end > s.len) {
+        return View {data: "", len: 0};
+    }
+    return View {data: &s.data[start], len: end - start};
+}
+
+const push -> fn (b: *Buffer, c: byte) void {
+    if (b.len + 1 >= b.cap) { return; }
+    b.data[b.len] = c;
+    b.len = b.len + 1;
+    b.data[b.len] = ZERO;
+}
+
+const append -> fn (b: *Buffer, s: View) void {
+    loop [i: i64 = 0](i < s.len && b.len + 1 < b.cap) : (++i) {
+        b.data[b.len] = s.data[i];
+        b.len = b.len + 1;
+    }
+    b.data[b.len] = ZERO;
+}
+
+const text -> fn (b: *Buffer, s: *byte) void { append(b, string_view(s)); }
+
+const clear -> fn (b: *Buffer) void {
+    b.len = 0;
+    b.data[0] = ZERO;
+}
+
+const small -> fn (a: i64, b: i64) i64 {
+    if (a < b) { return a; }
+    return b;
+}
+
+const large -> fn (a: i64, b: i64) i64 {
+    if (a > b) { return a; }
+    return b;
+}
+
+const lowercase -> fn (c: byte) byte {
+    if (c >= cast<byte>(65) && c <= cast<byte>(90)) { return cast<byte>(cast<i64>(c) + 32); }
+    return c;
+}
+
+const uppercase -> fn (c: byte) byte {
+    if (c >= cast<byte>(97) && c <= cast<byte>(122)) { return cast<byte>(cast<i64>(c) - 32); }
+    return c;
+}
+
+const matches -> fn (s: View, start: i64, key: View, insensitive: bool) bool {
+    if (start < 0 || start > s.len || key.len > s.len - start) { return false; }
+    loop [i: i64 = 0](i < key.len) : (++i) {
+        let left: byte = s.data[start + i];
+        let right: byte = key.data[i];
+        if (insensitive) {
+            left = lowercase(left);
+            right = lowercase(right);
+        }
+        if (left != right) { return false; }
+    }
+    return true;
+}
+
+const same -> fn (s: View, key: *byte) bool {
+    let needle: View = string_view(key);
+    return (s.len == needle.len) && matches(s, 0, needle, false);
+}
+
+const lookup -> fn (s: View, key: View, start: i64, fold: bool) i64 {
+    if (key.len == 0 || start < 0 || key.len > s.len) { return -1; }
+    loop [i: i64 = start](i <= s.len - key.len) : (++i) {
+        if (matches(s, i, key, fold)) { return i; }
+    }
+    return -1;
+}
+
+const find -> fn (s: View, c: byte, start: i64) i64 {
+    loop [i: i64 = start](i < s.len) : (++i) {
+        if (s.data[i] == c) { return i; }
+    }
+    return -1;
+}
+
+const last -> fn (s: View, c: byte) i64 {
+    let i: i64 = s.len;
+    loop (i > 0) {
+        i = i - 1;
+        if (s.data[i] == c) { return i; }
+    }
+    return -1;
+}
+
+const white -> fn (c: byte) bool {
+    return c == ' ' || c == TAB || c == LF || c == '\r';
+}
+
+const trim -> fn (s: View) View {
+    let first: i64 = 0;
+    let end: i64 = s.len;
+    loop (first < end && white(s.data[first])) { first = first + 1; }
+    loop (end > first && white(s.data[end - 1])) { end = end - 1; }
+    return slice(s, first, end);
+}
+
+const after -> fn (s: View, key: *byte) View {
+    let needle: View = string_view(key);
+    let offset: i64 = lookup(s, needle, 0, false);
+    if (offset < 0) { return string_view(""); }
+    let start: i64 = offset + needle.len;
+    let end: i64 = find(s, LF, start);
+    if (end < 0) { end = s.len; }
+    return trim(slice(s, start, end));
+}
+
+const numeric -> fn (s: View, radix: i64) i64 {
+    let digits: View = trim(s);
+    let start: i64 = 0;
+    if (radix == 16 && digits.len >= 2 && digits.data[0] == '0' &&
+        lowercase(digits.data[1]) == 'x') { start = 2; }
+    let value: i64 = 0;
+    loop [i: i64 = start](i < digits.len) : (++i) {
+        let c: i64 = cast<i64>(lowercase(digits.data[i]));
+        let digit: i64 = 16;
+        if (c >= 48 && c <= 57) { digit = c - 48; }
+        else if (c >= 97 && c <= 102) { digit = c - 87; }
+        if (digit >= radix) { break; }
+        if (value > (MAX_I64 - digit) / radix) { return 0; }
+        value = value * radix + digit;
+    }
+    return value;
+}
+
+const number -> fn (b: *Buffer, value: i64) void {
+    if (value < 0) { return; }
+    let digits: [byte; 20];
+    let len: i64 = 0;
+    let remaining: i64 = value;
+    loop {
+        digits[len] = cast<byte>(48 + remaining % 10);
+        len = len + 1;
+        remaining = remaining / 10;
+        if (remaining == 0) { break; }
+    }
+    loop (len > 0) {
+        len = len - 1;
+        push(b, digits[len]);
+    }
+}
+
+const fixed -> fn (b: *Buffer, value: i64, divisor: i64) void {
+    let partial: i64 = value % divisor * 100;
+    let whole: i64 = value / divisor * 100 + partial / divisor;
+    let remainder: i64 = partial % divisor;
+    if (remainder > divisor / 2 || (remainder == divisor / 2 && whole % 2 == 1)) { whole = whole + 1; }
+    number(b, whole / 100);
+    push(b, '.');
+    if (whole % 100 < 10) { push(b, '0'); }
+    number(b, whole % 100);
+}
+
+const resolve_path -> fn (b: *Buffer, root: *byte, path: *byte) bool {
+    let base: View = string_view(root);
+    let relative: View = string_view(path);
+    if (base.len >= b.cap || relative.len >= b.cap - base.len) { return false; }
+    append(b, base);
+    append(b, relative);
+    return true;
+}
+
+const open_data -> fn (root: *byte, path: *byte) i64 {
+    let filename: [byte; 4096];
+    let dest: Buffer = make_buffer(&filename[0], 4096);
+    if (!resolve_path(&dest, root, path)) { return -1; }
+    return IO::local_open_read(dest.data);
+}
+
+const read_into -> fn (b: *Buffer, root: *byte, path: *byte) bool {
+    clear(b);
+    let fd: i64 = open_data(root, path);
+    if (fd < 0) { return false; }
+    let read: i64 = IO::local_read(fd, cast<*void>(b.data), b.cap - 1);
+    IO::local_close(fd);
+    if (read <= 0 || read >= b.cap) { return false; }
+    b.len = read;
+    let end: i64 = find(view(b), ZERO, 0);
+    if (end >= 0) { b.len = end; }
+    b.data[b.len] = ZERO;
+    return b.len > 0;
+}
+
+const open_stream -> fn (root: *byte, path: *byte) *void {
+    let filename: [byte; 4096];
+    let dest: Buffer = make_buffer(&filename[0], 4096);
+    if (!resolve_path(&dest, root, path)) { return cast<*void>(0); }
+    return C::fopen(dest.data, "rb");
+}
+
+const uptime -> fn (b: *Buffer, root: *byte) void {
+    let bytes: [byte; 64];
+    let data: Buffer = make_buffer(&bytes[0], 64);
+    if (!read_into(&data, root, "/proc/uptime")) { text(b, "Unknown"); return; }
+    let minutes: i64 = numeric(view(&data), 10) / 60;
+    let hours: i64 = minutes / 60;
+    if (hours >= 24) { number(b, hours / 24); text(b, "d "); }
+    number(b, hours % 24);
+    text(b, "h ");
+    number(b, minutes % 60);
+    text(b, "m");
+}
+
+const memory -> fn (b: *Buffer, root: *byte) void {
+    let bytes: [byte; 2048];
+    let data: Buffer = make_buffer(&bytes[0], 2048);
+    if (!read_into(&data, root, "/proc/meminfo")) { text(b, "Unknown"); return; }
+    let total: i64 = numeric(after(view(&data), "MemTotal:"), 10);
+    let available: i64 = numeric(after(view(&data), "MemAvailable:"), 10);
+    fixed(b, total - small(total, available), 1048576);
+    text(b, " GiB / ");
+    fixed(b, total, 1048576);
+    text(b, " GiB");
+}
+
+const base_name -> fn (s: View) View { return slice(s, last(s, '/') + 1, s.len); }
+
+const parent -> fn (root: *byte, path: *byte) i64 {
+    let bytes: [byte; 512];
+    let data: Buffer = make_buffer(&bytes[0], 512);
+    if (!read_into(&data, root, path)) { return 0; }
+    let end: i64 = last(view(&data), ')');
+    if (end < 0 || end + 4 >= data.len) { return 0; }
+    return numeric(slice(view(&data), end + 4, data.len), 10);
+}
+
+const proc_path -> fn (b: *Buffer, id: i64, suffix: *byte) void {
+    text(b, "/proc/");
+    number(b, id);
+    text(b, suffix);
+}
+
+const proc_name -> fn (b: *Buffer, root: *byte, id: i64) bool {
+    if (id <= 0) { return false; }
+    let path_bytes: [byte; 4096];
+    let path: Buffer = make_buffer(&path_bytes[0], 4096);
+    if (string_view(root).len > 4000) { return false; }
+    text(&path, root);
+    proc_path(&path, id, "/exe");
+    let target: [byte; 255];
+    let n: i64 = blbs_read_link(path.data, &target[0], 255);
+    if (n <= 0 || n > 255) { return false; }
+    let result: View = View {data: &target[0], len: n};
+    append(b, base_name(result));
+    return true;
+}
+
+const terminal -> fn (b: *Buffer, root: *byte) void {
+    let selected: *byte = C::getenv("TERM_PROGRAM");
+    if (selected != cast<*byte>(0)) { text(b, selected); return; }
+    let pid: i64 = parent(root, "/proc/self/stat");
+    if (proc_name(b, root, pid)) {
+        let name: View = view(b);
+        if (!same(name, "bash") && !same(name, "zsh") && !same(name, "fish") && !same(name, "sh")) { return; }
+        let path_bytes: [byte; 64];
+        let path: Buffer = make_buffer(&path_bytes[0], 64);
+        proc_path(&path, pid, "/stat");
+        clear(b);
+        if (proc_name(b, root, parent(root, path.data))) { return; }
+    }
+    text(b, from_env("TERM", "Unknown"));
+}
+
+const package_count -> fn (root: *byte, path: *byte, lists: bool, gentoo: bool) i64 {
+    let path_bytes: [byte; 4096];
+    let filename: Buffer = make_buffer(&path_bytes[0], 4096);
+    if (!resolve_path(&filename, root, path)) { return -1; }
+    let dir: *void = blbs_open_dir(filename.data);
+    if (dir == cast<*void>(0)) { return -1; }
+    let result: i64 = 0;
+    let directory: i32 = 0;
+    loop {
+        let name: *byte = blbs_next_dir(dir, &directory);
+        if (name == cast<*byte>(0)) { break; }
+        let item: View = string_view(name);
+        if (item.len == 0 || item.data[0] == '.') { continue; }
+        if (gentoo) {
+            if (directory != 0) {
+                let child_bytes: [byte; 4096];
+                let child: Buffer = make_buffer(&child_bytes[0], 4096);
+                if (string_view(path).len + item.len + 1 < child.cap) {
+                    text(&child, path);
+                    push(&child, '/');
+                    append(&child, item);
+                    result = result + large(0, package_count(root, child.data, false, false));
+                }
+            }
+        } else if (!lists || (item.len > 5 && matches(item, item.len - 5, string_view(".list"), false))) {
+            result = result + 1;
+        }
+    }
+    blbs_close_dir(dir);
+    return result;
+}
+
+const manifest -> fn (root: *byte, path: *byte, key: *byte) i64 {
+    let fd: i64 = open_data(root, path);
+    if (fd < 0) { return 0; }
+    let buffer: [byte; 8205];
+    let carry: i64 = 0;
+    let total: i64 = 0;
+    let needle: View = string_view(key);
+    loop {
+        let n: i64 = IO::local_read(fd, cast<*void>(&buffer[carry]), 8192);
+        if (n <= 0 || n > 8192) { break; }
+        let chunk: View = View {data: &buffer[0], len: carry + n};
+        let start: i64 = 0;
+        loop (start < chunk.len) {
+            let hit: i64 = lookup(chunk, needle, start, false);
+            if (hit < 0) { break; }
+            total = total + 1;
+            start = hit + needle.len;
+        }
+        start = large(start, chunk.len - needle.len + 1);
+        carry = chunk.len - start;
+        loop [i: i64 = 0](i < carry) : (++i) { buffer[i] = buffer[start + i]; }
+    }
+    IO::local_close(fd);
+    return total;
+}
+
+const append_count -> fn (b: *Buffer, count: i64, label: *byte) void {
+    if (count < 1) { return; }
+    if (b.len > 0) { text(b, ", "); }
+    number(b, count);
+    text(b, " (");
+    text(b, label);
+    push(b, ')');
+}
+
+const home_path -> fn (dest: *Buffer, home: *byte, suffix: *byte) void {
+    clear(dest);
+    text(dest, home);
+    text(dest, suffix);
+}
+
+const packages -> fn (b: *Buffer, root: *byte, mode: i64) void {
+    if (mode == 1) {
+        let emerge: i64 = package_count(root, "/var/db/pkg", false, true);
+        if (emerge >= 0) { number(b, emerge); text(b, " (emerge)"); return; }
+    }
+    let active: *byte = "\"active\":true";
+    let flatpak: i64 = large(0, package_count(root, "/var/lib/flatpak/app", false, false));
+    let nix: i64 = manifest(root, "/nix/var/nix/profiles/default/manifest.json", active) +
+        manifest(root, "/run/current-system/sw/manifest.json", active);
+    let home: *byte = C::getenv("HOME");
+    if (home != cast<*byte>(0) && string_view(home).len <= 4000) {
+        let path_bytes: [byte; 4096];
+        let path: Buffer = make_buffer(&path_bytes[0], 4096);
+        home_path(&path, home, "/.local/share/flatpak/app");
+        flatpak = flatpak + large(0, package_count(root, path.data, false, false));
+        home_path(&path, home, "/.nix-profile/manifest.json");
+        let own: i64 = manifest(root, path.data, active);
+        if (own == 0) {
+            home_path(&path, home, "/.nix-profile/manifest.nix");
+            own = manifest(root, path.data, "name = \"");
+        }
+        home_path(&path, home, "/.local/state/nix/profiles/home-manager/manifest.json");
+        nix = nix + own + manifest(root, path.data, active);
+    }
+    append_count(b, package_count(root, "/var/lib/pacman/local", false, false), "pacman");
+    append_count(b, package_count(root, "/var/lib/dpkg/info", true, false), "dpkg");
+    append_count(b, flatpak, "flatpak");
+    append_count(b, package_count(root, "/var/lib/snapd/snaps", false, false), "snap");
+    append_count(b, nix, "nix");
+    if (b.len == 0) { text(b, "Unknown"); }
+}
+
+const threads -> fn (root: *byte) i64 {
+    let bytes: [byte; 1024];
+    let data: Buffer = make_buffer(&bytes[0], 1024);
+    if (!read_into(&data, root, "/sys/devices/system/cpu/online")) { return 1; }
+    let text_view: View = trim(view(&data));
+    let result: i64 = 0;
+    let start: i64 = 0;
+    loop (start < text_view.len) {
+        let end: i64 = find(text_view, ',', start);
+        if (end < 0) { end = text_view.len; }
+        let part: View = slice(text_view, start, end);
+        let dash: i64 = find(part, MINUS, 0);
+        let low: i64 = numeric(part, 10);
+        let high: i64 = low;
+        if (dash >= 0) { high = numeric(slice(part, dash + 1, part.len), 10); }
+        if (high >= low && high < 1048576) { result = result + high - low + 1; }
+        start = end + 1;
+    }
+    return large(result, 1);
+}
+
+const cpu -> fn (b: *Buffer, root: *byte) void {
+    let info: [byte; 4096];
+    let data: Buffer = make_buffer(&info[0], 4096);
+    if (!read_into(&data, root, "/proc/cpuinfo")) { text(b, "Unknown Processor"); return; }
+    let model: View = after(after(view(&data), "model name"), ":");
+    if (model.len == 0) { model = after(after(view(&data), "Hardware"), ":"); }
+    if (model.len == 0) { model = after(after(view(&data), "Processor"), ":"); }
+    if (model.len == 0) { text(b, "Unknown Processor"); return; }
+    let keys: [*byte; 17] = ["Six-Core", "Eight-Core", "Quad-Core", "Twelve-Core", "Sixteen-Core",
+        "24-Core", "32-Core", "64-Core", "6-Core", "8-Core", "12-Core", "16-Core", "-Core",
+        "Core", "Processor", "with Radeon Graphics", "with Graphics"];
+    let i: i64 = 0;
+    loop (i < model.len && model.data[i] != '@' && b.len < 192) {
+        let skip: i64 = 0;
+        loop [j: i64 = 0](j < 17) : (++j) {
+            let needle: View = string_view(keys[j]);
+            if (matches(model, i, needle, true)) { skip = needle.len; break; }
+        }
+        if (skip > 0) { i = i + skip; }
+        else {
+            let c: byte = model.data[i];
+            if (c != ' ' || (b.len > 0 && b.data[b.len - 1] != ' ')) { push(b, c); }
+            i = i + 1;
+        }
+    }
+    loop (b.len > 0) {
+        let c: byte = b.data[b.len - 1];
+        if (c != ' ' && c != '/' && c != MINUS &&
+            !(c >= '0' && c <= '9' && b.len >= 2 && b.data[b.len - 2] == ' ')) { break; }
+        b.len = b.len - 1;
+    }
+    b.data[b.len] = ZERO;
+    text(b, " (");
+    number(b, threads(root));
+    push(b, ')');
+    let freq: [byte; 32];
+    let value: Buffer = make_buffer(&freq[0], 32);
+    if (read_into(&value, root, "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")) {
+        let hz: i64 = numeric(view(&value), 10);
+        if (hz > 100000) {
+            text(b, " @ ");
+            fixed(b, hz, 1000000);
+            text(b, " GHz");
+        }
+    }
+}
+
+const next_line -> fn (b: *Buffer, stream: *void) bool {
+    clear(b);
+    let got: bool = false;
+    loop {
+        let c: i32 = blbs_get_byte(stream);
+        if (c < 0) { return got; }
+        if (c == 10) { return true; }
+        push(b, cast<byte>(c));
+        got = true;
+    }
+    return false;
+}
+
+const card_path -> fn (dest: *Buffer, card: i64, key: *byte) void {
+    clear(dest);
+    text(dest, "/sys/class/drm/card");
+    number(dest, card);
+    text(dest, "/device/");
+    text(dest, key);
+}
+
+const card_id -> fn (root: *byte, card: i64, key: *byte) i64 {
+    let path_bytes: [byte; 64];
+    let path: Buffer = make_buffer(&path_bytes[0], 64);
+    let bytes: [byte; 16];
+    let data: Buffer = make_buffer(&bytes[0], 16);
+    card_path(&path, card, key);
+    if (!read_into(&data, root, path.data)) { return -1; }
+    let n: i64 = numeric(view(&data), 16);
+    if (n > 65535) { return 0; }
+    return n;
+}
+
+const amd -> fn (b: *Buffer, root: *byte, device: i64, revision: i64) bool {
+    let stream: *void = open_stream(root, "/usr/share/libdrm/amdgpu.ids");
+    if (stream == cast<*void>(0)) { return false; }
+    let bytes: [byte; 4096];
+    let line: Buffer = make_buffer(&bytes[0], 4096);
+    loop (next_line(&line, stream)) {
+        let all: View = view(&line);
+        let first: i64 = find(all, ',', 0);
+        if (first < 0 || numeric(slice(all, 0, first), 16) != device) { continue; }
+        let second: i64 = find(all, ',', first + 1);
+        if (second < 0 || numeric(slice(all, first + 1, second), 16) != revision) { continue; }
+        append(b, trim(slice(all, second + 1, all.len)));
+        if (b.len > 0) { break; }
+    }
+    C::fclose(stream);
+    return b.len > 0;
+}
+
+const pci -> fn (b: *Buffer, stream: *void, vendor: i64, device: i64, subvendor: i64, subdevice: i64) void {
+    let bytes: [byte; 4096];
+    let line: Buffer = make_buffer(&bytes[0], 4096);
+    let in_vendor: bool = false;
+    let in_device: bool = false;
+    loop (next_line(&line, stream)) {
+        let all: View = view(&line);
+        if (all.len == 0 || all.data[0] == '#' || all.data[0] == ' ') { continue; }
+        if (all.data[0] != TAB) {
+            if (in_vendor) { break; }
+            in_vendor = all.len >= 5 && all.data[4] == ' ' &&
+                numeric(slice(all, 0, 4), 16) == vendor;
+        } else if (in_vendor && all.len >= 2 && all.data[1] == TAB) {
+            if (in_device && subvendor > 0 && subdevice > 0 && all.len >= 12 &&
+                numeric(slice(all, 2, 6), 16) == subvendor &&
+                numeric(slice(all, 7, 11), 16) == subdevice) {
+                clear(b);
+                append(b, trim(slice(all, 12, all.len)));
+                break;
+            }
+        } else if (in_vendor) {
+            if (in_device) { break; }
+            in_device = all.len >= 6 && all.data[5] == ' ' &&
+                numeric(slice(all, 1, 5), 16) == device;
+            if (in_device) { append(b, trim(slice(all, 6, all.len))); }
+        }
+    }
+}
+
+const hex -> fn (b: *Buffer, value: i64) void {
+    let digits: *byte = "0123456789abcdef";
+    loop [divisor: i64 = 4096](divisor > 0) : (divisor = divisor / 16) {
+        push(b, digits[(value / divisor) % 16]);
+    }
+}
+
+const gpu -> fn (b: *Buffer, root: *byte) void {
+    loop [card: i64 = 0](card < 10) : (++card) {
+        let vendor: i64 = card_id(root, card, "vendor");
+        if (vendor < 0) {
+            let event: [byte; 4096];
+            let data: Buffer = make_buffer(&event[0], 4096);
+            let path_bytes: [byte; 64];
+            let path: Buffer = make_buffer(&path_bytes[0], 64);
+            card_path(&path, card, "uevent");
+            if (read_into(&data, root, path.data)) {
+                let driver: View = after(view(&data), "DRIVER=");
+                if (driver.len > 0) {
+                    push(b, uppercase(driver.data[0]));
+                    append(b, slice(driver, 1, driver.len));
+                    return;
+                }
+            }
+            continue;
+        }
+        if (vendor == 0) { continue; }
+        let device: i64 = large(0, card_id(root, card, "device"));
+        let brand: *byte = "";
+        if (vendor == 4318) { brand = "NVIDIA"; }
+        else if (vendor == 4098) {
+            brand = "AMD";
+            if (amd(b, root, device, large(0, card_id(root, card, "revision")))) { return; }
+        }
+        let stream: *void = open_stream(root, "/usr/share/hwdata/pci.ids");
+        if (stream == cast<*void>(0)) { stream = open_stream(root, "/usr/share/misc/pci.ids"); }
+        if (stream == cast<*void>(0)) {
+            if (brand[0] == ZERO) { text(b, "GPU 0x"); hex(b, vendor); text(b, ":0x"); }
+            else { text(b, brand); text(b, " GPU 0x"); }
+            hex(b, device);
+            return;
+        }
+        let model_bytes: [byte; 256];
+        let model: Buffer = make_buffer(&model_bytes[0], 256);
+        pci(&model, stream, vendor, device, card_id(root, card, "subsystem_vendor"), card_id(root, card, "subsystem_device"));
+        C::fclose(stream);
+        if (model.len == 0) {
+            if (brand[0] == ZERO) { text(b, "Unknown GPU"); }
+            else { text(b, brand); text(b, " GPU"); }
+            return;
+        }
+        let name: View = view(&model);
+        let open: i64 = find(name, '[', 0);
+        if (open >= 0) {
+            let end: i64 = find(name, ']', open + 1);
+            if (end >= 0) { name = slice(name, open + 1, end); }
+        }
+        if (brand[0] != ZERO && (name.len == 0 || (name.data[0] != 'A' && name.data[0] != 'N'))) {
+            text(b, brand);
+            push(b, ' ');
+        }
+        append(b, slice(name, 0, small(name.len, 120)));
+        return;
+    }
+    text(b, "Unknown GPU");
+}
+
+const distro_mode -> fn (s: View) i64 {
+    if (lookup(s, string_view("cachyos"), 0, true) >= 0) { return 2; }
+    if (lookup(s, string_view("gentoo"), 0, true) >= 0) { return 1; }
+    if (lookup(s, string_view("bedrock"), 0, true) >= 0) { return 0; }
+    if (lookup(s, string_view("endeavour"), 0, true) >= 0) { return 3; }
+    return 0;
+}
+
+const emit -> fn (b: *Buffer) i64 {
+    let sent: i64 = 0;
+    loop (sent < b.len) {
+        let n: i64 = blbs_write_output(&b.data[sent], b.len - sent);
+        if (n <= 0 || n > b.len - sent) { return 1; }
+        sent = sent + n;
+    }
+    return 0;
+}
+
+const render -> fn (b: *Buffer, mode: i64, fields: *Field) i64 {
+    let art: *byte = ART::bedrock;
+    if (mode == 1) { art = ART::gentoo; }
+    else if (mode == 2) { art = ART::cachyos; }
+    else if (mode == 3) { art = ART::endeavouros; }
+    let template: View = string_view(art);
+    let index: i64 = 0;
+    let start: i64 = 0;
+    loop [i: i64 = 0](i < template.len) : (++i) {
+        if (template.data[i] != '~') { continue; }
+        if (index >= 10) { return 1; }
+        append(b, slice(template, start, i));
+        text(b, &fields[index].data[0]);
+        start = i + 1;
+        index = index + 1;
+    }
+    if (index != 10) { return 1; }
+    append(b, slice(template, start, template.len));
+    return emit(b);
+}
+
+pub const main -> fn (argc: i64, argv: **byte) i64 {
+    let output_bytes: [byte; 16384];
+    let out: Buffer = make_buffer(&output_bytes[0], 16384);
+    let mode: i64 = -1;
+    loop [i: i64 = 1](i < argc) : (++i) {
+        let arg: View = string_view(argv[i]);
+        if (same(arg, "-v") || same(arg, "--version")) {
+            text(&out, "bfetch version 2.4.0-fastasf\n");
+            return emit(&out);
+        }
+        if (same(arg, "-h") || same(arg, "--help") || same(arg, "--Help")) {
+            text(&out, "Usage: ");
+            text(&out, argv[0]);
+            text(&out, " [OPTIONS]\nOptions:\n  -v, --version    Show version\n  -h, --Help       Show this help\n");
+            text(&out, "  --gentoo         Force Gentoo mode\n  --cachyos        Force CachyOS mode\n");
+            text(&out, "  --endeavouros    Force EndeavourOS mode\n  --bedrock        Force Bedrock mode\n");
+            return emit(&out);
+        }
+        if (same(arg, "--gentoo")) { mode = 1; }
+        else if (same(arg, "--cachyos")) { mode = 2; }
+        else if (same(arg, "--endeavouros")) { mode = 3; }
+        else if (same(arg, "--bedrock")) { mode = 0; }
+    }
+    let fields: [Field; 10];
+    let data_bytes: [byte; 1024];
+    let data: Buffer = make_buffer(&data_bytes[0], 1024);
+    let root: *byte = from_env("BFETCH_ROOT", "");
+    read_into(&data, root, "/etc/os-release");
+    if (mode < 0) { mode = distro_mode(view(&data)); }
+    let pretty: View = after(view(&data), "PRETTY_NAME=\"");
+    let quote: i64 = find(pretty, '"', 0);
+    let f: Buffer = make_buffer(&fields[0].data[0], 256);
+    if (quote > 0) { append(&f, slice(pretty, 0, quote)); }
+    else { text(&f, "Linux"); }
+    f = make_buffer(&fields[1].data[0], 256);
+    if (read_into(&data, root, "/proc/sys/kernel/osrelease")) { append(&f, trim(view(&data))); }
+    else { text(&f, "Unknown"); }
+    f = make_buffer(&fields[2].data[0], 256); uptime(&f, root);
+    f = make_buffer(&fields[3].data[0], 256);
+    text(&f, from_env("XDG_CURRENT_DESKTOP", from_env("DESKTOP_SESSION", "Unknown")));
+    f = make_buffer(&fields[4].data[0], 256); packages(&f, root, mode);
+    f = make_buffer(&fields[5].data[0], 256); terminal(&f, root);
+    f = make_buffer(&fields[6].data[0], 256); memory(&f, root);
+    f = make_buffer(&fields[7].data[0], 256); append(&f, base_name(string_view(from_env("SHELL", "Unknown"))));
+    f = make_buffer(&fields[8].data[0], 256); cpu(&f, root);
+    f = make_buffer(&fields[9].data[0], 256); gpu(&f, root);
+    return render(&out, mode, &fields[0]);
+}
