@@ -1,0 +1,571 @@
+import Std.C
+import Std.C.fopen, fgetc, fclose, malloc, free, memcpy, memcmp
+import Std.Env.args
+import Std.Vec.Vec
+import Std.Stream.stream_fn
+import Std.String.eq_string, starts_with, ends_with, substr, trim
+import Std.Fail.panic_on_fail
+
+getenv = extern "getenv": fn C.String -> Ptr Char
+open_dir = extern "blbs_open_dir": fn C.String -> Ptr Unit
+next_dir = extern "blbs_next_dir": fn (Ptr Unit) (mut I32) -> Ptr Char
+close_dir = extern "blbs_close_dir": fn (Ptr Unit) -> Unit
+read_link = extern "blbs_read_link": fn C.String (Ptr Char) I64 -> I64
+write_output = extern "blbs_write_output": fn (Ptr Char) I64 -> I64
+move_bytes = extern "memmove": fn (Ptr Char) (Ptr Char) Usz -> Ptr Char
+read_bytes = extern "fread": fn (Ptr Char) Usz Usz C.File -> Usz
+
+env (key: String) (fallback: String): String =
+    pointer = getenv (C.String key.data)
+    if pointer == null () then fallback
+    else String pointer (null ()) (U32 (C.strlen (C.String pointer))) 0
+
+part (s: ref String) (start: Usz) (end: Usz): String =
+    if start >= end or end > Usz s.length then ""
+    else substr (clone s) start end
+
+tail (s: ref String) (start: Usz): String =
+    part s start (Usz s.length)
+
+locate (s: ref String) (ch: Char) (begin: Usz): Usz =
+    var i = begin
+    while i < Usz s.length and s.data.[i] != ch do i += 1
+    i
+
+last (s: ref String) (ch: Char): Usz =
+    var i = Usz s.length
+    while i > 0 do
+        i -= 1
+        if s.data.[i] == ch then return i
+    Usz s.length
+
+matches (s: ref String) (key: ref String) (at: Usz): Bool =
+    at <= Usz s.length and Usz key.length <= Usz s.length - at and
+        memcmp (offset_bytes s.data at) key.data (Usz key.length) == 0
+
+search (s: ref String) (key: ref String): Usz =
+    var i = 0usz
+    while i < Usz s.length do
+        if matches s key i then return i
+        i += 1
+    Usz s.length
+
+after (s: ref String) (key: ref String): String =
+    start = search s key + Usz key.length
+    trim (part s start (locate s '\n' start))
+
+c_path (s: ref String): Ptr Char =
+    length = Usz s.length
+    result = malloc (length + 1)
+    if result == null () then return result
+    memcpy result s.data length
+    array_insert result length '\0'
+    result
+
+open_file (root: ref String) (path: ref String): C.File =
+    filename = clone root ++ clone path
+    pointer = c_path (ref filename)
+    if pointer == null () then return C.File (null ())
+    result = fopen (C.String pointer) (C.String "rb".data)
+    free pointer
+    result
+
+chunk (file: C.File) (limit: Usz): String =
+    buffer: Ptr Char = malloc (limit + 1)
+    if buffer == null () then return ""
+    count = read_bytes buffer 1 limit file
+    array_insert buffer count '\0'
+    String.from_parts buffer (U32 count)
+
+read (root: ref String) (path: ref String) (limit: Usz): String =
+    file = open_file root path
+    if file.f == null () then return ""
+    data = chunk (C.File file.f) limit
+    fclose file
+    part (ref data) 0 (locate (ref data) '\0' 0)
+
+number (s: ref String) (radix: I64): I64 =
+    digits = trim (clone s)
+    var i = 0usz
+    if radix == 16 and (starts_with (ref digits) "0x" or starts_with (ref digits) "0X") then i := 2
+    var value = 0i64
+    while i < Usz digits.length do
+        c = I64 (I32 digits.data.[i])
+        digit = if c >= 48 and c <= 57 then c - 48
+                else if c >= 65 and c <= 70 then c - 55
+                else if c >= 97 and c <= 102 then c - 87
+                else 16
+        if digit >= radix then return value
+        if value > (9223372036854775807i64 - digit) / radix then return 0
+        value := value * radix + digit
+        i += 1
+    value
+
+as_text (n: I64): String =
+    buffer: Ptr Char = malloc 21
+    if buffer == null () then return ""
+    var value = positive n
+    var i = 20usz
+    array_insert buffer i '\0'
+    var running = true
+    while running do
+        i -= 1
+        array_insert buffer i (Char (48 + value % 10))
+        value := value / 10
+        running := value > 0
+    count = 20 - i
+    for j in 0 .. count + 1 do array_insert buffer j buffer.[i + j]
+    String.from_parts buffer (U32 count)
+
+fixed (value: I64) (unit: I64): String =
+    residual = (value % unit) * 100
+    var rounded = value / unit * 100 + residual / unit
+    remainder = residual % unit
+    if remainder > unit / 2 or (remainder == unit / 2 and rounded % 2 == 1) then rounded += 1
+    fraction = rounded % 100
+    as_text (rounded / 100) ++ "." ++ (if fraction < 10 then "0" else "") ++ as_text fraction
+
+uptime (s: ref String): String =
+    if s.length == 0 then return "Unknown"
+    minutes = number s 10 / 60
+    hours = minutes / 60
+    days = if hours >= 24 then as_text (hours / 24) ++ "d " else ""
+    days ++ as_text (hours % 24) ++ "h " ++ as_text (minutes % 60) ++ "m"
+
+memory (s: ref String): String =
+    if s.length == 0 then return "Unknown"
+    total = number (after s "MemTotal:") 10
+    available = number (after s "MemAvailable:") 10
+    used = if total >= available then total - available else 0
+    fixed used 1048576 ++ " GiB / " ++ fixed total 1048576 ++ " GiB"
+
+basename (s: ref String): String =
+    slash = last s '/'
+    if slash < Usz s.length then tail s (slash + 1) else clone s
+
+parent (root: ref String) (path: ref String): I64 =
+    data = read root path 511
+    end = last (ref data) ')'
+    number (tail (ref data) (end + 4)) 10
+
+process_name (root: ref String) (pid: I64): String =
+    path = clone root ++ "/proc/" ++ as_text pid ++ "/exe"
+    buffer: Ptr Char = malloc 256
+    if buffer == null () then return ""
+    pointer = c_path (ref path)
+    if pointer == null () then
+        free buffer
+        return ""
+    length = read_link (C.String pointer) buffer 255
+    free pointer
+    if length <= 0 or length > 255 then
+        free buffer
+        return ""
+    array_insert buffer (Usz length) '\0'
+    full = String.from_parts buffer (U32 (Usz length))
+    basename (ref full)
+
+terminal (root: ref String): String =
+    chosen = env "TERM_PROGRAM" ""
+    if chosen.length > 0 then return chosen
+    pid = parent root "/proc/self/stat"
+    if pid > 0 then
+        name = process_name root pid
+        if name == "sh" or name == "bash" or name == "zsh" or name == "fish" then
+            pid2 = parent root ("/proc/" ++ as_text pid ++ "/stat")
+            if pid2 > 0 then
+                result = process_name root pid2
+                if result.length > 0 then return result
+        else if name.length > 0 then return name
+    env "TERM" "Unknown"
+
+positive (n: I64): I64 = if n > 0 then n else 0
+
+directory_count (root: ref String) (path: ref String) (dpkg: Bool) (gentoo: Bool): I64 =
+    full = clone root ++ clone path
+    pointer = c_path (ref full)
+    if pointer == null () then return -1
+    directory = open_dir (C.String pointer)
+    free pointer
+    if directory == null () then return -1
+    var count = 0i64
+    var is_directory = 0i32
+    var running = true
+    while running do
+        item = next_dir directory (mut is_directory)
+        if item == null () then running := false
+        else
+            len = U32 (C.strlen (C.String item))
+            name = String item (null ()) len 0
+            if len > 0 and name.data.[0usz] != '.' then
+                if gentoo then
+                    if is_directory != 0 then
+                        count += positive (directory_count root (clone path ++ "/" ++ name) false false)
+                else if not dpkg or (len > 5 and ends_with (ref name) ".list") then count += 1
+    close_dir directory
+    count
+
+// Keep only the unmatched suffix across reads.
+manifest_count (input: C.File) (buffer: Ptr Char) (key: ref String): I64 =
+    var count = 0i64
+    var carry = 0usz
+    var running = true
+    while running do
+        length = read_bytes (offset_bytes buffer carry) 1 8192 (C.File input.f)
+        if length == 0 then running := false
+        else
+            pending = String buffer (null ()) (U32 (carry + length)) 0
+            var i = 0usz
+            while i + Usz key.length <= Usz pending.length do
+                if matches (ref pending) key i then
+                    count += 1
+                    i += Usz key.length
+                else i += 1
+            carry := Usz pending.length - i
+            _moved = move_bytes buffer (offset_bytes buffer i) carry
+            ()
+    count
+
+manifest (root: ref String) (path: ref String) (key: ref String): I64 =
+    if key.length == 0 or key.length > 13 then return 0
+    input = open_file root path
+    if input.f == null () then return 0
+    buffer: Ptr Char = malloc (8192 + Usz key.length - 1)
+    if buffer == null () then
+        fclose input
+        return 0
+    result = manifest_count (C.File input.f) buffer key
+    free buffer
+    fclose input
+    result
+
+package_item (previous: String) (count: I64) (manager: String): String =
+    if count <= 0 then previous
+    else
+        separator = if previous.length == 0 then "" else ", "
+        previous ++ separator ++ as_text count ++ " (" ++ manager ++ ")"
+
+packages (root: ref String) (theme: I32): String =
+    if theme == 2 then
+        emerge = directory_count root "/var/db/pkg" false true
+        if emerge >= 0 then return as_text emerge ++ " (emerge)"
+    home = env "HOME" ""
+    active = "\"active\":true"
+    var flat = positive (directory_count root "/var/lib/flatpak/app" false false)
+    var nix = manifest root "/nix/var/nix/profiles/default/manifest.json" (ref active) +
+        manifest root "/run/current-system/sw/manifest.json" (ref active)
+    if home.length > 0 then
+        flat += positive (directory_count root (clone (ref home) ++ "/.local/share/flatpak/app") false false)
+        var user = manifest root (clone (ref home) ++ "/.nix-profile/manifest.json") (ref active)
+        if user == 0 then user := manifest root (clone (ref home) ++ "/.nix-profile/manifest.nix") "name = \""
+        nix += user + manifest root (home ++ "/.local/state/nix/profiles/home-manager/manifest.json") (ref active)
+    a = package_item "" (directory_count root "/var/lib/pacman/local" false false) "pacman"
+    b = package_item a (directory_count root "/var/lib/dpkg/info" true false) "dpkg"
+    c = package_item b flat "flatpak"
+    d = package_item c (directory_count root "/var/lib/snapd/snaps" false false) "snap"
+    all = package_item d nix "nix"
+    if all.length == 0 then "Unknown" else all
+
+lower_char (c: Char): Char =
+    if c >= 'A' and c <= 'Z' then Char (I32 c + 32) else c
+
+upper_char (c: Char): Char =
+    if c >= 'a' and c <= 'z' then Char (I32 c - 32) else c
+
+lower (s: ref String): String =
+    len = Usz s.length
+    buffer: Ptr Char = malloc (len + 1)
+    if buffer == null () then return ""
+    for i in 0 .. len do array_insert buffer i (lower_char s.data.[i])
+    array_insert buffer len '\0'
+    String.from_parts buffer s.length
+
+model_length (s: ref String) (at: Usz): Usz =
+    if matches s "six-core" at or matches s "24-core" at or matches s "32-core" at or
+        matches s "64-core" at or matches s "12-core" at or matches s "16-core" at then 7
+    else if matches s "eight-core" at then 10
+    else if matches s "quad-core" at or matches s "processor" at then 9
+    else if matches s "twelve-core" at then 11
+    else if matches s "sixteen-core" at then 12
+    else if matches s "6-core" at or matches s "8-core" at then 6
+    else if matches s "-core" at then 5
+    else if matches s "core" at then 4
+    else if matches s "with radeon graphics" at then 20
+    else if matches s "with graphics" at then 13
+    else 0
+
+cpu_brand (model: ref String): String =
+    folded = lower model
+    buffer: Ptr Char = malloc 193
+    if buffer == null () then return ""
+    var used = 0usz
+    var i = 0usz
+    while i < Usz model.length and used < 192 and model.data.[i] != '@' do
+        skip = model_length (ref folded) i
+        if skip > 0 then i += skip
+        else
+            byte = model.data.[i]
+            if byte != ' ' or (used > 0 and buffer.[used - 1] != ' ') then
+                array_insert buffer used byte
+                used += 1
+            i += 1
+    var trimming = true
+    while used > 0 and trimming do
+        byte = buffer.[used - 1]
+        if byte == ' ' or byte == '/' or byte == '-' or
+           (byte >= '0' and byte <= '9' and used > 1 and buffer.[used - 2] == ' ') then used -= 1
+        else trimming := false
+    array_insert buffer used '\0'
+    String.from_parts buffer (U32 used)
+
+threads (online: ref String): I64 =
+    var count = 0i64
+    var i = 0usz
+    while i < Usz online.length do
+        end = locate online ',' i
+        part_ = part online i end
+        dash = locate (ref part_) '-' 0
+        low = number (ref part_) 10
+        high = if dash < Usz part_.length then number (tail (ref part_) (dash + 1)) 10 else low
+        if high >= low and high < 1048576 then count += high - low + 1
+        i := end + 1
+    if count == 0 then 1 else count
+
+cpu (root: ref String): String =
+    data = read root "/proc/cpuinfo" 4095
+    var model = after (after (ref data) "model name") ":"
+    if model.length == 0 then model := after (after (ref data) "Hardware") ":"
+    if model.length == 0 then model := after (after (ref data) "Processor") ":"
+    if model.length == 0 then return "Unknown Processor"
+    online = read root "/sys/devices/system/cpu/online" 1023
+    clock = number (read root "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq" 31) 10
+    suffix = if clock > 100000 then " @ " ++ fixed clock 1000000 ++ " GHz" else ""
+    cpu_brand (ref model) ++ " (" ++ as_text (threads (ref online)) ++ ")" ++ suffix
+
+// The caller owns the buffer and copies any result that must outlive it.
+line (input: C.File) (buffer: Ptr Char): (Bool, String) =
+    var length = 0usz
+    var reading = true
+    var ended = false
+    while reading do
+        byte = fgetc (C.File input.f)
+        if byte < 0 or byte == 10 then
+            ended := byte == 10
+            reading := false
+        else if length < 4096 then
+            array_insert buffer length (Char byte)
+            length += 1
+    array_insert buffer length '\0'
+    (ended or length > 0, String buffer (null ()) (U32 length) 0)
+
+copy_text (s: ref String): String =
+    pointer = c_path s
+    if pointer == null () then "" else String.from_parts pointer s.length
+
+scan_amd (input: C.File) (buffer: Ptr Char) (device: I64) (revision: I64): String =
+    var more = true
+    while more do
+        next = line (C.File input.f) buffer
+        more := next.first
+        if more then
+            entry = next.second
+            a = locate (ref entry) ',' 0
+            b = locate (ref entry) ',' (a + 1)
+            if b < Usz entry.length and number (part (ref entry) 0 a) 16 == device and
+                number (part (ref entry) (a + 1) b) 16 == revision then
+                return copy_text (trim (tail (ref entry) (b + 1)))
+    ""
+
+lookup_amd (input: C.File) (device: I64) (revision: I64): String =
+    buffer: Ptr Char = malloc 4097
+    if buffer == null () then return ""
+    model = scan_amd input buffer device revision
+    free buffer
+    model
+
+scan_pci (input: C.File) (buffer: Ptr Char) (vendor: I64) (device: I64) (subvendor: I64) (subdevice: I64): String =
+    var vendor_found = false
+    var device_found = false
+    var model = ""
+    var more = true
+    while more do
+        next = line (C.File input.f) buffer
+        more := next.first
+        if more then
+            record = next.second
+            length = Usz record.length
+            if length > 0 and record.data.[0usz] != '#' and record.data.[0usz] != ' ' then
+                if record.data.[0usz] != '\t' then
+                    if vendor_found then return model
+                    vendor_found := length >= 5 and record.data.[4usz] == ' ' and
+                        number (part (ref record) 0 4) 16 == vendor
+                else if vendor_found then
+                    sub = length >= 2 and record.data.[1usz] == '\t'
+                    if sub then
+                        if device_found and subvendor > 0 and subdevice > 0 and length >= 12 and
+                            number (part (ref record) 2 6) 16 == subvendor and
+                            number (part (ref record) 7 11) 16 == subdevice then
+                            return copy_text (trim (tail (ref record) 12))
+                    else
+                        if device_found then return model
+                        device_found := length >= 6 and record.data.[5usz] == ' ' and
+                            number (part (ref record) 1 5) 16 == device
+                        if device_found then model := copy_text (trim (tail (ref record) 6))
+    model
+
+lookup_pci (input: C.File) (vendor: I64) (device: I64) (subvendor: I64) (subdevice: I64): String =
+    buffer: Ptr Char = malloc 4097
+    if buffer == null () then return ""
+    model = scan_pci input buffer vendor device subvendor subdevice
+    free buffer
+    model
+
+hex (id: I64): String =
+    digits = "0123456789abcdef"
+    buffer: Ptr Char = malloc 5
+    if buffer == null () then return ""
+    var place = 4096i64
+    for i in 0 .. 4usz do
+        array_insert buffer i digits.data.[Usz (id / place % 16)]
+        place := place / 16
+    array_insert buffer 4usz '\0'
+    String.from_parts buffer 4
+
+pci_id (root: ref String) (directory: ref String) (key: String): I64 =
+    value = number (read root (clone directory ++ key) 15) 16
+    if value <= 65535 then value else 0
+
+bracketed (name: ref String): String =
+    start = locate name '[' 0
+    end = locate name ']' (start + 1)
+    if end < Usz name.length then part name (start + 1) end else clone name
+
+gpu_card (root: ref String) (directory: ref String) (vendor: I64): String =
+    device = pci_id root directory "device"
+    brand = if vendor == 4318 then "NVIDIA" else if vendor == 4098 then "AMD" else ""
+    if vendor == 4098 then
+        input = open_file root "/usr/share/libdrm/amdgpu.ids"
+        if input.f != null () then
+            model = lookup_amd (C.File input.f) device (pci_id root directory "revision")
+            fclose input
+            if model.length > 0 then return model
+    var input = open_file root "/usr/share/hwdata/pci.ids"
+    if input.f == null () then input := open_file root "/usr/share/misc/pci.ids"
+    if input.f == null () then
+        if brand.length == 0 then return "GPU 0x" ++ hex vendor ++ ":0x" ++ hex device
+        else return brand ++ " GPU 0x" ++ hex device
+    model = lookup_pci (C.File input.f) vendor device (pci_id root directory "subsystem_vendor")
+        (pci_id root directory "subsystem_device")
+    fclose input
+    if model.length == 0 then
+        if brand.length == 0 then return "Unknown GPU" else return brand ++ " GPU"
+    name = bracketed (ref model)
+    end = if name.length < 120 then Usz name.length else 120
+    if name.length == 0 then return "Unknown GPU"
+    prefix = name.data.[0usz]
+    value = part (ref name) 0 end
+    if brand.length == 0 or prefix == 'A' or prefix == 'N' then value else brand ++ " " ++ value
+
+gpu (root: ref String): String =
+    for card in 0 .. 10i64 do
+        directory = "/sys/class/drm/card" ++ as_text card ++ "/device/"
+        raw = read root (clone (ref directory) ++ "vendor") 15
+        if raw.length == 0 then
+            driver = after (read root (clone (ref directory) ++ "uevent") 65535) "DRIVER="
+            if driver.length > 0 then
+                buffer: Ptr Char = malloc (Usz driver.length + 1)
+                if buffer == null () then return "Unknown GPU"
+                memcpy buffer driver.data (Usz driver.length)
+                array_insert buffer 0usz (upper_char driver.data.[0usz])
+                array_insert buffer (Usz driver.length) '\0'
+                return String.from_parts buffer driver.length
+        else
+            vendor = number (ref raw) 16
+            if vendor > 0 and vendor <= 65535 then return gpu_card root (ref directory) vendor
+    "Unknown GPU"
+
+detect (release: ref String): I32 =
+    folded = lower release
+    view = ref folded
+    if search view "cachyos" < Usz folded.length then 3
+    else if search view "gentoo" < Usz folded.length then 2
+    else if search view "bedrock" < Usz folded.length then 1
+    else if search view "endeavour" < Usz folded.length then 4
+    else 1
+
+distro (release: ref String): String =
+    pretty = after release "PRETTY_NAME=\""
+    end = locate (ref pretty) '"' 0
+    if end == Usz pretty.length or end == 0 then "Linux" else part (ref pretty) 0 end
+
+emit_bytes (pointer: Ptr Char) (total: I64): Unit =
+    var sent = 0i64
+    while sent < total do
+        count = write_output (offset_bytes pointer (Usz sent)) (total - sent)
+        if count <= 0 or count > total - sent then C.exit 1
+        sent += count
+
+emit (s: ref String): Unit =
+    emit_bytes s.data (I64 (Usz s.length))
+
+render (art: ref String) (fields: imm (Vec String)): Unit =
+    capacity = Usz art.length + 255 * fields.len + 1
+    buffer: Ptr Char = malloc capacity
+    if buffer == null () then C.exit 1
+    var used = 0usz
+    var position = 0usz
+    var index = 0usz
+    while position < Usz art.length do
+        if art.data.[position] == '~' and index < fields.len then
+            field = panic_on_fail (fn () -> clone (fields.get index))
+            length = if field.length > 255 then 255usz else Usz field.length
+            memcpy (offset_bytes buffer used) field.data length
+            used += length
+            index += 1
+        else
+            array_insert buffer used art.data.[position]
+            used += 1
+        position += 1
+    array_insert buffer used '\0'
+    emit_bytes buffer (I64 used)
+    free buffer
+
+main () =
+    arguments = Vec.of args
+    var theme = 0i32
+    for index in 1 .. arguments.len do
+        arg = panic_on_fail (fn () -> clone (arguments.get index))
+        if arg == "-v" or arg == "--version" then
+            emit "bfetch version 2.4.0-fastasf\n"
+            return ()
+        if arg == "-h" or arg == "--help" or arg == "--Help" then
+            command = panic_on_fail (fn () -> clone (arguments.get 0))
+            emit ("Usage: " ++ command ++ " [OPTIONS]\nOptions:\n  -v, --version    Show version\n" ++
+                "  -h, --Help       Show this help\n  --gentoo         Force Gentoo mode\n" ++
+                "  --cachyos        Force CachyOS mode\n  --endeavouros    Force EndeavourOS mode\n" ++
+                "  --bedrock        Force Bedrock mode\n")
+            return ()
+        if arg == "--bedrock" then theme := 1
+        else if arg == "--gentoo" then theme := 2
+        else if arg == "--cachyos" then theme := 3
+        else if arg == "--endeavouros" then theme := 4
+    root = env "BFETCH_ROOT" ""
+    r = ref root
+    release = read r "/etc/os-release" 1023
+    if theme == 0 then theme := detect (ref release)
+    kernel = trim (read r "/proc/sys/kernel/osrelease" 255)
+    var fields = Vec.empty ()
+    fields.push (distro (ref release))
+    fields.push (if kernel.length == 0 then "Unknown" else kernel)
+    fields.push (uptime (read r "/proc/uptime" 63))
+    fields.push (env "XDG_CURRENT_DESKTOP" (env "DESKTOP_SESSION" "Unknown"))
+    fields.push (packages r theme)
+    fields.push (terminal r)
+    fields.push (memory (read r "/proc/meminfo" 2047))
+    fields.push (basename (env "SHELL" "Unknown"))
+    fields.push (cpu r)
+    fields.push (gpu r)
+    if theme == 2 then render (ref art_gentoo) (imm fields)
+    else if theme == 3 then render (ref art_cachyos) (imm fields)
+    else if theme == 4 then render (ref art_endeavouros) (imm fields)
+    else render (ref art_bedrock) (imm fields)
