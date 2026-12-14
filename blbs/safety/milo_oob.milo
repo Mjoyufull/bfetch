@@ -1,0 +1,9 @@
+from "std/args" import { args }
+
+pub fn main(): i32 {
+    let argv = args()
+    let i = argv[1].parseInt() ?? 0
+    let data: [i32; 1] = [42]
+    if data[i] == 42 { return 0 }
+    return 3
+}

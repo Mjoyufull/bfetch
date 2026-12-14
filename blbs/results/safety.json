@@ -1,0 +1,2252 @@
+[
+  {
+    "port": "safe",
+    "case": "use_after_free",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_free.c:8:12: error: 'cell' is read after it was freed on line 7\n    8 |     return *cell == 42 ? 0 : 1;\n      |            ^\nblbs/safety/safec_free.c:7:5: note: 'cell' is freed here\n    7 |     free(cell);\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "double_free",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_double.c:7:5: error: 'cell' is freed after it was freed on line 6\n    7 |     free(cell);\n      |     ^\nblbs/safety/safec_double.c:6:5: note: 'cell' is freed here\n    6 |     free(cell);\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "leak",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_leak.c:7:5: error: 'cell' still owns memory when the function returns; free it first, or give it away\n    7 |     return *cell == 42 ? 0 : 1;\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -4,
+      "stdout": "",
+      "stderr": "panicked in 'main' (build with -g for the line):\nBounds check failed: indexing above upper bound in 'cells[offset]'\n"
+    }
+  },
+  {
+    "port": "safe",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "use_after_move",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0382]: borrow of moved value: `bytes`\n --> blbs/safety/rust_move.rs:4:20\n  |\n2 |     let bytes = vec![42u8];\n  |         ----- move occurs because `bytes` has type `Vec<u8>`, which does not implement the `Copy` trait\n3 |     let moved = bytes;\n  |                 ----- value moved here\n4 |     println!(\"{}\", bytes.len());\n  |                    ^^^^^ value borrowed here after move\n  |\nhelp: consider cloning the value if the performance cost is acceptable\n  |\n3 |     let moved = bytes.clone();\n  |                      ++++++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0382`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0515]: cannot return reference to local variable `local`\n --> blbs/safety/rust_dangling.rs:3:5\n  |\n3 |     &local\n  |     ^^^^^^ returns a reference to data owned by the current function\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0515`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "data_race",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0277]: `Rc<Cell<i32>>` cannot be sent between threads safely\n   --> blbs/safety/rust_race.rs:7:37\n    |\n  7 |     let writer = std::thread::spawn(move || other.set(17));\n    |                  ------------------ -------^^^^^^^^^^^^^^\n    |                  |                  |\n    |                  |                  `Rc<Cell<i32>>` cannot be sent between threads safely\n    |                  |                  within this `{closure@rust_race.rs:7:37}`\n    |                  required by a bound introduced by this call\n    |\n    = help: within `{closure@rust_race.rs:7:37}`, the trait `Send` is not implemented for `Rc<Cell<i32>>`\nnote: required because `other` is used within this closure\n   --> blbs/safety/rust_race.rs:7:45\n    |\n  7 |     let writer = std::thread::spawn(move || other.set(17));\n    |                                             ^^^^^\nnote: required by a bound in `spawn`\n   --> ~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/functions.rs:128:8\n    |\n125 | pub fn spawn<F, T>(f: F) -> JoinHandle<T>\n...\n128 |     F: Send + 'static,\n    |        ^^^^ required by this bound in `spawn`\n    = note: the full name for the type has been written to '.blbs/safety/debug/rust/probe.long-type-15621297793620015087.txt'\n    = note: consider using `--verbose` to print the full type name to the console\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0277`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 101,
+      "stdout": "",
+      "stderr": "\nthread 'main' (1028455) panicked at blbs/safety/rust_oob.rs:4:16:\nindex out of bounds: the len is 1 but the index is 1\nstack backtrace:\n   0: __rustc::rust_begin_unwind\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:676:5\n   1: core::panicking::panic_fmt\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:80:14\n   2: core::panicking::panic_bounds_check\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:271:5\n   3: rust_oob::main\n   4: <fn() as core::ops::function::FnOnce<()>>::call_once\nnote: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\n"
+    }
+  },
+  {
+    "port": "rust",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0502]: cannot borrow `byte` as mutable because it is also borrowed as immutable\n --> blbs/safety/rust_alias.rs:4:17\n  |\n3 |     let read = &byte;\n  |                ----- immutable borrow occurs here\n4 |     let write = &mut byte;\n  |                 ^^^^^^^^^ mutable borrow occurs here\n5 |     *write += 1;\n6 |     println!(\"{read}\");\n  |                ---- immutable borrow later used here\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0502`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0381]: used binding `byte` isn't initialized\n --> blbs/safety/rust_uninitialized.rs:3:16\n  |\n2 |     let byte: u8;\n  |         ---- binding declared here but left uninitialized\n3 |     println!(\"{byte}\");\n  |                ^^^^ `byte` used here but it isn't initialized\n  |\nhelp: consider assigning a value\n  |\n2 |     let byte: u8 = 42;\n  |                  ++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0381`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 101,
+      "stdout": "",
+      "stderr": "\nthread 'main' (1028508) panicked at blbs/safety/rust_overflow.rs:3:18:\nattempt to add with overflow\nstack backtrace:\n   0: __rustc::rust_begin_unwind\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:676:5\n   1: core::panicking::panic_fmt\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:80:14\n   2: core::panicking::panic_const::panic_const_add_overflow\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:175:17\n   3: rust_overflow::main\n   4: <fn() as core::ops::function::FnOnce<()>>::call_once\nnote: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\n"
+    }
+  },
+  {
+    "port": "rust",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "thread 1028518 panic: index out of bounds: index 1, len 1\nblbs/safety/zig_oob.zig:8:27: 0x11e9a8b in main (zig_oob.zig)\n    std.debug.assert(cells[offset] == 42);\n                          ^\n/usr/lib/zig/std/start.zig:789:88: 0x11ea16a in callMain (std.zig)\n    if (fn_info.param_types[0].? == std.process.Init.Minimal) return wrapMain(root.main(.{\n                                                                                       ^\n/usr/lib/zig/std/start.zig:248:5: 0x11e9911 in _start (std.zig)\n    asm volatile (switch (native_arch) {\n    ^\n"
+    }
+  },
+  {
+    "port": "zig",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "thread 1028537 panic: integer overflow\nblbs/safety/zig_overflow.zig:7:40: 0x11e9a86 in main (zig_overflow.zig)\n    const result = std.math.maxInt(u8) + addend;\n                                       ^\n/usr/lib/zig/std/start.zig:789:88: 0x11ea15a in callMain (std.zig)\n    if (fn_info.param_types[0].? == std.process.Init.Minimal) return wrapMain(root.main(.{\n                                                                                       ^\n/usr/lib/zig/std/start.zig:248:5: 0x11e9911 in _start (std.zig)\n    asm volatile (switch (native_arch) {\n    ^\n"
+    }
+  },
+  {
+    "port": "zig",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "permitted but defined behavior",
+    "control": {
+      "build": {
+        "code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "run": {
+        "code": 0,
+        "stdout": "0\n",
+        "stderr": ""
+      }
+    },
+    "aliased": {
+      "build": {
+        "code": 0,
+        "stdout": "",
+        "stderr": ".blbs/safety/debug/ante/aliased.an:10:9\n 9 |     var cell = Cell 42\n   |     // warning: `other` is never used\n   |     // note: Prefix the name with `_` to silence this warning\n10 |     var other = Cell 17\n   |         ^^^^^\n11 |     println (read_after_write (ref cell) (mut cell))\n\nCompiled with 1 warning\n"
+      },
+      "run": {
+        "code": 0,
+        "stdout": "-33\n",
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "port": "ante",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "bounds",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "bounds",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": ".blbs/safety/debug/cx/probe(_CX1N3std15printStackTraceE4void0_+0xb4) [0x55f261e52926]\n.blbs/safety/debug/cx/probe(_CX1N3std12abortWrapperEM3std5never0_+0x18) [0x55f261e52861]\n.blbs/safety/debug/cx/probe(_CX1N3std10assertFailEM3std5never1_PM3std4char+0xa8) [0x55f261e52f5c]\n.blbs/safety/debug/cx/probe(_CX1N3stdM3std5SliceIM3std5int32Eo2ixERM3std5int321_M3std5int32+0xbc) [0x55f261e57c25]\n.blbs/safety/debug/cx/probe(main+0x357) [0x55f261e579c6]\n/usr/lib/libc.so.6(+0x27781) [0x7f9ad0827781]\n/usr/lib/libc.so.6(__libc_start_main+0x89) [0x7f9ad08278b9]\n.blbs/safety/debug/cx/probe(_start+0x25) [0x55f261e52775]\n",
+      "stderr": "Slice index out of bounds at Slice.cx:64:9\n"
+    }
+  },
+  {
+    "port": "cx",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "permitted but defined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "value\n",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 0,
+      "stdout": "missing\n",
+      "stderr": ""
+    }
+  },
+  {
+    "port": "carp",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "unchecked undefined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "emitted": {
+      "code": 0,
+      "stdout": "Saved generated C source to 'output/probe_c.c'\n",
+      "stderr": ""
+    },
+    "evidence": "generated C inspection with an in-range execution",
+    "generated_c": [
+      "int main(int __luma_argc, char **__luma_argv) {",
+      "int64_t index = 1;",
+      "if (((__luma_argc == 2) && (((__luma_argv)[1])[0] == '0'))) {",
+      "(index = 0);",
+      "}",
+      "int64_t cells[1];",
+      "((cells)[0] = 42);",
+      "if (((cells)[index] == 42)) {"
+    ]
+  },
+  {
+    "port": "luma",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "compiled blbs/safety/milo_oob.milo -> .blbs/safety/debug/milo/probe in 1.10s\n",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "milo: array index out of bounds: 1/1 at blbs/safety/milo_oob.milo:7\n"
+    }
+  },
+  {
+    "port": "milo",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "bounds",
+    "profile": "debug",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "permitted but defined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "value",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 0,
+      "stdout": "missing",
+      "stderr": ""
+    }
+  },
+  {
+    "port": "inko",
+    "case": "use_after_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "double_free",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "use_after_move",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "dangling_stack",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "dangling_heap",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "reallocation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "iterator_invalidation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "aliased_mutation",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "uninitialized_read",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "pointer_arithmetic",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "integer_overflow",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "null_dereference",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "leak",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "data_race",
+    "profile": "debug",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "use_after_free",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_free.c:8:12: error: 'cell' is read after it was freed on line 7\n    8 |     return *cell == 42 ? 0 : 1;\n      |            ^\nblbs/safety/safec_free.c:7:5: note: 'cell' is freed here\n    7 |     free(cell);\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "double_free",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_double.c:7:5: error: 'cell' is freed after it was freed on line 6\n    7 |     free(cell);\n      |     ^\nblbs/safety/safec_double.c:6:5: note: 'cell' is freed here\n    6 |     free(cell);\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "leak",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "blbs/safety/safec_leak.c:7:5: error: 'cell' still owns memory when the function returns; free it first, or give it away\n    7 |     return *cell == 42 ? 0 : 1;\n      |     ^\n1 error generated.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "safe",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -4,
+      "stdout": "",
+      "stderr": "panicked in 'main' (build with -g for the line):\nBounds check failed: indexing above upper bound in 'cells[offset]'\n"
+    }
+  },
+  {
+    "port": "safe",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "safe",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "use_after_move",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0382]: borrow of moved value: `bytes`\n --> blbs/safety/rust_move.rs:4:20\n  |\n2 |     let bytes = vec![42u8];\n  |         ----- move occurs because `bytes` has type `Vec<u8>`, which does not implement the `Copy` trait\n3 |     let moved = bytes;\n  |                 ----- value moved here\n4 |     println!(\"{}\", bytes.len());\n  |                    ^^^^^ value borrowed here after move\n  |\nhelp: consider cloning the value if the performance cost is acceptable\n  |\n3 |     let moved = bytes.clone();\n  |                      ++++++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0382`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "dangling_stack",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0515]: cannot return reference to local variable `local`\n --> blbs/safety/rust_dangling.rs:3:5\n  |\n3 |     &local\n  |     ^^^^^^ returns a reference to data owned by the current function\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0515`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "data_race",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0277]: `Rc<Cell<i32>>` cannot be sent between threads safely\n   --> blbs/safety/rust_race.rs:7:37\n    |\n  7 |     let writer = std::thread::spawn(move || other.set(17));\n    |                  ------------------ -------^^^^^^^^^^^^^^\n    |                  |                  |\n    |                  |                  `Rc<Cell<i32>>` cannot be sent between threads safely\n    |                  |                  within this `{closure@rust_race.rs:7:37}`\n    |                  required by a bound introduced by this call\n    |\n    = help: within `{closure@rust_race.rs:7:37}`, the trait `Send` is not implemented for `Rc<Cell<i32>>`\nnote: required because `other` is used within this closure\n   --> blbs/safety/rust_race.rs:7:45\n    |\n  7 |     let writer = std::thread::spawn(move || other.set(17));\n    |                                             ^^^^^\nnote: required by a bound in `spawn`\n   --> ~/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/thread/functions.rs:128:8\n    |\n125 | pub fn spawn<F, T>(f: F) -> JoinHandle<T>\n...\n128 |     F: Send + 'static,\n    |        ^^^^ required by this bound in `spawn`\n    = note: the full name for the type has been written to '.blbs/safety/release/rust/probe.long-type-13241444414397821971.txt'\n    = note: consider using `--verbose` to print the full type name to the console\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0277`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 101,
+      "stdout": "",
+      "stderr": "\nthread 'main' (1028617) panicked at blbs/safety/rust_oob.rs:4:16:\nindex out of bounds: the len is 1 but the index is 1\nstack backtrace:\n   0: __rustc::rust_begin_unwind\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:676:5\n   1: core::panicking::panic_fmt\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:80:14\n   2: core::panicking::panic_bounds_check\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:271:5\n   3: rust_oob::main\nnote: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\n"
+    }
+  },
+  {
+    "port": "rust",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0502]: cannot borrow `byte` as mutable because it is also borrowed as immutable\n --> blbs/safety/rust_alias.rs:4:17\n  |\n3 |     let read = &byte;\n  |                ----- immutable borrow occurs here\n4 |     let write = &mut byte;\n  |                 ^^^^^^^^^ mutable borrow occurs here\n5 |     *write += 1;\n6 |     println!(\"{read}\");\n  |                ---- immutable borrow later used here\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0502`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "build": {
+      "code": 1,
+      "stdout": "",
+      "stderr": "error[E0381]: used binding `byte` isn't initialized\n --> blbs/safety/rust_uninitialized.rs:3:16\n  |\n2 |     let byte: u8;\n  |         ---- binding declared here but left uninitialized\n3 |     println!(\"{byte}\");\n  |                ^^^^ `byte` used here but it isn't initialized\n  |\nhelp: consider assigning a value\n  |\n2 |     let byte: u8 = 42;\n  |                  ++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0381`.\n"
+    },
+    "classification": "compile-time rejection"
+  },
+  {
+    "port": "rust",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "integer_overflow",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 101,
+      "stdout": "",
+      "stderr": "\nthread 'main' (1028668) panicked at blbs/safety/rust_overflow.rs:3:18:\nattempt to add with overflow\nstack backtrace:\n   0: __rustc::rust_begin_unwind\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/panicking.rs:676:5\n   1: core::panicking::panic_fmt\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:80:14\n   2: core::panicking::panic_const::panic_const_add_overflow\n             at /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/panicking.rs:175:17\n   3: rust_overflow::main\nnote: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\n"
+    }
+  },
+  {
+    "port": "rust",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "rust",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "thread 1028742 panic: index out of bounds: index 1, len 1\n.blbs/safety/release/zig/../../../../blbs/safety/zig_oob.zig:8:27: 0x1025480 in main (zig_oob)\n    std.debug.assert(cells[offset] == 42);\n                          ^\n/usr/lib/zig/std/start.zig:248:5: 0x1024c8d in _start (zig_oob)\n    asm volatile (switch (native_arch) {\n    ^\n"
+    }
+  },
+  {
+    "port": "zig",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "integer_overflow",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "thread 1028965 panic: integer overflow\n/usr/lib/zig/std/os/linux/tls.zig:585:31: 0x1024eae in posixCallMainAndExit (zig_overflow)\n    return alignBackward(addr + (alignment - 1), alignment);\n                              ^\n/usr/lib/zig/std/start.zig:248:5: 0x1024c8d in _start (zig_overflow)\n    asm volatile (switch (native_arch) {\n    ^\n"
+    }
+  },
+  {
+    "port": "zig",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "zig",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "permitted but defined behavior",
+    "control": {
+      "build": {
+        "code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      "run": {
+        "code": 0,
+        "stdout": "0\n",
+        "stderr": ""
+      }
+    },
+    "aliased": {
+      "build": {
+        "code": 0,
+        "stdout": "",
+        "stderr": ".blbs/safety/release/ante/aliased.an:10:9\n 9 |     var cell = Cell 42\n   |     // warning: `other` is never used\n   |     // note: Prefix the name with `_` to silence this warning\n10 |     var other = Cell 17\n   |         ^^^^^\n11 |     println (read_after_write (ref cell) (mut cell))\n\nCompiled with 1 warning\n"
+      },
+      "run": {
+        "code": 0,
+        "stdout": "-33\n",
+        "stderr": ""
+      }
+    }
+  },
+  {
+    "port": "ante",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "bounds",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "ante",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "bounds",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "spark",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": ".blbs/safety/release/cx/probe(_CX1N3std15printStackTraceE4void0_+0x2d) [0x5567e21cb5fd]\n.blbs/safety/release/cx/probe(_CX1N3std12abortWrapperEM3std5never0_+0x9) [0x5567e21cb6a9]\n.blbs/safety/release/cx/probe(+0x27ae) [0x5567e21cb7ae]\n.blbs/safety/release/cx/probe(main+0xc0) [0x5567e21cb480]\n/usr/lib/libc.so.6(+0x27781) [0x7f74bc227781]\n/usr/lib/libc.so.6(__libc_start_main+0x89) [0x7f74bc2278b9]\n.blbs/safety/release/cx/probe(_start+0x25) [0x5567e21cb4d5]\n",
+      "stderr": "Slice index out of bounds at Slice.cx:64:9\n"
+    }
+  },
+  {
+    "port": "cx",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "cx",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "permitted but defined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "value\n",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 0,
+      "stdout": "missing\n",
+      "stderr": ""
+    }
+  },
+  {
+    "port": "carp",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "carp",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "unchecked undefined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "emitted": {
+      "code": 0,
+      "stdout": "Saved generated C source to 'output/probe_c.c'\n",
+      "stderr": ""
+    },
+    "evidence": "generated C inspection with an in-range execution",
+    "generated_c": [
+      "int main(int __luma_argc, char **__luma_argv) {",
+      "int64_t index = 1;",
+      "if (((__luma_argc == 2) && (((__luma_argv)[1])[0] == '0'))) {",
+      "(index = 0);",
+      "}",
+      "int64_t cells[1];",
+      "((cells)[0] = 42);",
+      "if (((cells)[index] == 42)) {"
+    ]
+  },
+  {
+    "port": "luma",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "luma",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "compiled blbs/safety/milo_oob.milo -> .blbs/safety/release/milo/probe in 1.02s\n",
+      "stderr": ""
+    },
+    "classification": "mandatory runtime rejection",
+    "control": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "observed": {
+      "code": -6,
+      "stdout": "",
+      "stderr": "milo: array index out of bounds: 1/1 at blbs/safety/milo_oob.milo:7\n"
+    }
+  },
+  {
+    "port": "milo",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "milo",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "bounds",
+    "profile": "release",
+    "build": {
+      "code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "classification": "permitted but defined behavior",
+    "control": {
+      "code": 0,
+      "stdout": "value",
+      "stderr": ""
+    },
+    "observed": {
+      "code": 0,
+      "stdout": "missing",
+      "stderr": ""
+    }
+  },
+  {
+    "port": "inko",
+    "case": "use_after_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "double_free",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "use_after_move",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "dangling_stack",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "dangling_heap",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "reallocation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "iterator_invalidation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "aliased_mutation",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "uninitialized_read",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "pointer_arithmetic",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "integer_overflow",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "null_dereference",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "leak",
+    "profile": "release",
+    "classification": "untested"
+  },
+  {
+    "port": "inko",
+    "case": "data_race",
+    "profile": "release",
+    "classification": "untested"
+  }
+]

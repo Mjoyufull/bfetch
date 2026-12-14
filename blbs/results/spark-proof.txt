@@ -1,0 +1,66 @@
+GNATprove FSF 16.2.0, GNAT 16.1.0, GPRbuild 26.0.1
+Command: make -C bfetchspark prove
+Options: --mode=all --level=2 --report=all --checks-as-errors=on -j2
+
+=========================
+Summary of SPARK analysis
+=========================
+
+------------------------------------------------------------------------------------------------
+SPARK Analysis results        Total        Flow                   Provers   Justified   Unproved
+------------------------------------------------------------------------------------------------
+Data Dependencies                 .           .                         .           .          .
+Flow Dependencies                 .           .                         .           .          .
+Initialization                    4           4                         .           .          .
+Non-Aliasing                      .           .                         .           .          .
+Run-time Checks                 130           .    130 (CVC5 85%, Z3 15%)           .          .
+Assertions                       10           .                 10 (CVC5)           .          .
+Functional Contracts             13           .     13 (CVC5 68%, Z3 32%)           .          .
+LSP Verification                  .           .                         .           .          .
+Termination                      23          20                  3 (CVC5)           .          .
+Concurrency                       .           .                         .           .          .
+------------------------------------------------------------------------------------------------
+Total                           180    24 (13%)                 156 (87%)           .          .
+
+
+max steps used for successful proof: 7734
+
+============================
+Most difficult proved checks
+============================
+
+No check found with max time greater than 1 second
+
+========================
+Detailed analysis report
+========================
+
+Analyzed 3 units
+in unit artwork, 1 subprograms and packages out of 1 analyzed
+  Artwork at artwork.ads:1 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+in unit bfetchspark, 0 subprograms and packages out of 1 analyzed
+  Bfetchspark at bfetchspark.adb:11 skipped; SPARK_Mode => Off
+in unit core, 23 subprograms and packages out of 23 analyzed
+  Core at core.ads:1 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Core.Append at core.adb:238 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (16 checks)
+  Core.Base_Name at core.ads:18 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
+  Core.Bytes at core.ads:43 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Core.Decimal at core.ads:26 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (5 checks)
+  Core.Distro_Mode at core.ads:6 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (4 checks)
+  Core.Distro_Name at core.ads:8 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (6 checks)
+  Core.Field_Text at core.ads:46 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Core.Find at core.ads:10 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (12 checks)
+  Core.Fixed at core.adb:183 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (17 checks)
+  Core.Force_Mode at core.ads:5 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Core.Hex4 at core.ads:33 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
+  Core.Memory at core.ads:31 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (9 checks)
+  Core.Output at core.ads:51 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Core.Package_Item at core.ads:34 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (3 checks)
+  Core.Parse_Argument at core.ads:4 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Core.Parse_Number at core.ads:24 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (20 checks)
+  Core.Render at core.ads:42 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (13 checks)
+  Core.To_Field at core.ads:39 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
+  Core.Trim at core.ads:15 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (12 checks)
+  Core.Uptime at core.ads:29 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (17 checks)
+  Core.Value at core.ads:40 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Core.Value_After at core.ads:20 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (14 checks)

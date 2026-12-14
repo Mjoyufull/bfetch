@@ -1,0 +1,72 @@
+import std.env
+import std.stdio (Stdout)
+
+fn borrowed(bytes: ref ByteArray) -> Int {
+  let mut result = 0
+
+  for byte in bytes.iter { result += byte }
+
+  result
+}
+
+fn owned(bytes: ByteArray) -> ByteArray {
+  bytes.push(120)
+  bytes
+}
+
+fn text_value(text: String) -> Int {
+  let alias = text
+  let mut result = 0
+
+  for byte in alias.bytes { result += byte }
+
+  if text.empty? { 0 } else { result }
+}
+
+type async Main {
+  fn async main {
+    let args = env.arguments
+    let name = args.get(0).or_panic
+    let count = Int.parse(args.get(1).or_panic, base: 10).get
+    let mut sum = 0
+    let mut i = 0
+    let existing = ByteArray.filled(97, times: 32)
+
+    while i < count {
+      let size = (i % 32) + 1
+
+      sum += match name {
+        case 'borrow' -> {
+          let mut n = 0
+          let slice = existing.slice(0, size)
+
+          for byte in slice.bytes { n += byte }
+
+          n
+        }
+        case 'owned' -> {
+          let bytes = ByteArray.with_capacity(1)
+          let mut n = 0
+
+          while n < size {
+            bytes.push(97)
+            n += 1
+          }
+
+          borrowed(owned(bytes))
+        }
+        case 'bytes' -> borrowed(ByteArray.filled(97, times: size))
+        case 'text' -> {
+          let bytes = ByteArray.filled(97, times: size)
+
+          text_value(bytes.into_string)
+        }
+        case _ -> 0
+      }
+
+      i += 1
+    }
+
+    Stdout.new.write('${sum}\n').or_panic
+  }
+}

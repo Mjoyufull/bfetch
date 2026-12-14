@@ -1,0 +1,38 @@
+{
+  "base": {
+    "files": {
+      "/etc/os-release": "PRETTY_NAME=\"Fixture Linux\"\nID=endeavouros\n",
+      "/proc/sys/kernel/osrelease": "6.12.0-fixture\n",
+      "/proc/uptime": "90061.00 99.00\n",
+      "/proc/meminfo": "MemTotal: 8388608 kB\nMemAvailable: 3145728 kB\n",
+      "/proc/cpuinfo": "processor : 0\nmodel name : Fixture Quad-Core Processor @ 2.00GHz\n",
+      "/sys/devices/system/cpu/online": "0-3,8,10-11\n",
+      "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq": "4200000\n",
+      "/sys/class/drm/card0/device/vendor": "0x10de\n",
+      "/sys/class/drm/card0/device/device": "0x0020\n",
+      "/sys/class/drm/card0/device/subsystem_vendor": "0x1234\n",
+      "/sys/class/drm/card0/device/subsystem_device": "0x5678\n",
+      "/usr/share/hwdata/pci.ids": "# fixture\n10de  NVIDIA\n\t0020  Device [NVIDIA Generic]\n\t\t1234 5678  Partner [NVIDIA OEM]\n\t0021  Next Device\n",
+      "/var/lib/pacman/local/a/desc": "",
+      "/var/lib/pacman/local/b/desc": "",
+      "/var/lib/pacman/local/.hidden": "",
+      "/var/lib/dpkg/info/a.list": "",
+      "/var/lib/dpkg/info/a.md5sums": "",
+      "/var/lib/flatpak/app/org.example.a/ref": "",
+      "/home/test/.local/share/flatpak/app/org.example.b/ref": "",
+      "/var/lib/snapd/snaps/a.snap": "",
+      "/home/test/.nix-profile/manifest.json": "{\"active\":false}",
+      "/home/test/.nix-profile/manifest.nix": "[ { name = \"a\"; } { name = \"b\"; } ]",
+      "/home/test/.local/state/nix/profiles/home-manager/manifest.json": "{\"active\":true}",
+      "/var/db/pkg/app-test/a/CONTENTS": "",
+      "/var/db/pkg/app-test/b/CONTENTS": "",
+      "/var/db/pkg/app-test/.hidden": ""
+    },
+    "mode": "endeavouros",
+    "values": ["Fixture Linux", "6.12.0-fixture", "1d 1h 1m", "Fixture WM", "2 (pacman), 1 (dpkg), 2 (flatpak), 1 (snap), 3 (nix)", "Fixture Terminal", "5.00 GiB / 8.00 GiB", "bash", "Fixture (7) @ 4.20 GHz", "NVIDIA OEM"]
+  },
+  "missing": {
+    "mode": "bedrock",
+    "values": ["Linux", "Unknown", "Unknown", "Fixture WM", "Unknown", "Fixture Terminal", "Unknown", "bash", "Unknown Processor", "Unknown GPU"]
+  }
+}

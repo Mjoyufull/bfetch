@@ -1,0 +1,5 @@
+int main(string[] args) {
+    var index = args[1] == "0" ? 0 : 1;
+    int[] cells = [42];
+    return cells[index] == 42 ? 0 : 3;
+}

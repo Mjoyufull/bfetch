@@ -1,0 +1,6 @@
+(defn main []
+  (let [values [42]
+        index (if (= (StaticArray.unsafe-nth &System.args 1) "0") 0 1)]
+    (match (Array.nth &values index)
+      (Maybe.Just value) (if (= value 42) (IO.println "value") (IO.println "bad value"))
+      (Maybe.Nothing) (IO.println "missing"))))

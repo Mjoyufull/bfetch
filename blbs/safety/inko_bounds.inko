@@ -1,0 +1,15 @@
+import std.env
+import std.stdio (Stdout)
+
+type async Main {
+  fn async main {
+    let values = [42]
+    let index = if env.arguments.first.or('1') == '0' { 0 } else { 1 }
+    let message = match values.get(index) {
+      case Ok(value) -> if value == 42 { 'value' } else { 'bad value' }
+      case Error(_) -> 'missing'
+    }
+
+    Stdout.new.write(message).or_panic
+  }
+}

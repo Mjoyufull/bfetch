@@ -1,0 +1,910 @@
+{
+  "c": {
+    "fresh_build_directory": {
+      "port": "c",
+      "profile": "release",
+      "tool": "gcc (GNAT-FSF-builds) 16.1.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 554054271,
+        "user_s": 0.49254299999999995,
+        "system_s": 0.042164,
+        "max_rss_kib": 55340,
+        "minor_faults": 10977,
+        "major_faults": 28,
+        "voluntary_switches": 226,
+        "involuntary_switches": 10
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "c",
+      "profile": "release",
+      "tool": "gcc (GNAT-FSF-builds) 16.1.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4327610,
+        "user_s": 0.002217,
+        "system_s": 0.0,
+        "max_rss_kib": 22416,
+        "minor_faults": 197,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 1
+      }
+    },
+    "single_function_edit": {
+      "port": "c",
+      "profile": "release",
+      "tool": "gcc (GNAT-FSF-builds) 16.1.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 605644404,
+        "user_s": 0.548891,
+        "system_s": 0.035508,
+        "max_rss_kib": 55212,
+        "minor_faults": 11094,
+        "major_faults": 26,
+        "voluntary_switches": 223,
+        "involuntary_switches": 115
+      },
+      "edit_verified": true
+    }
+  },
+  "safe": {
+    "fresh_build_directory": {
+      "port": "safe",
+      "profile": "release",
+      "tool": "Safe C 0.5.5 clang version 24.0.0git (https://github.com/safe-c-project/safe-c 03d919423ca361f8e2359424cdbe1a871c9193c3)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: ~/.safe-c/bin\nBuild config: +assertions",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1114032177,
+        "user_s": 1.049751,
+        "system_s": 0.040614,
+        "max_rss_kib": 146316,
+        "minor_faults": 12341,
+        "major_faults": 29,
+        "voluntary_switches": 468,
+        "involuntary_switches": 35
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "safe",
+      "profile": "release",
+      "tool": "Safe C 0.5.5 clang version 24.0.0git (https://github.com/safe-c-project/safe-c 03d919423ca361f8e2359424cdbe1a871c9193c3)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: ~/.safe-c/bin\nBuild config: +assertions",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4807352,
+        "user_s": 0.000909,
+        "system_s": 0.0017909999999999998,
+        "max_rss_kib": 22416,
+        "minor_faults": 192,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "safe",
+      "profile": "release",
+      "tool": "Safe C 0.5.5 clang version 24.0.0git (https://github.com/safe-c-project/safe-c 03d919423ca361f8e2359424cdbe1a871c9193c3)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: ~/.safe-c/bin\nBuild config: +assertions",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1133501975,
+        "user_s": 1.079477,
+        "system_s": 0.033535999999999996,
+        "max_rss_kib": 145016,
+        "minor_faults": 10651,
+        "major_faults": 21,
+        "voluntary_switches": 410,
+        "involuntary_switches": 28
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "safe",
+      "profile": "release",
+      "tool": "Safe C 0.5.5 clang version 24.0.0git (https://github.com/safe-c-project/safe-c 03d919423ca361f8e2359424cdbe1a871c9193c3)\nTarget: x86_64-unknown-linux-gnu\nThread model: posix\nInstalledDir: ~/.safe-c/bin\nBuild config: +assertions",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 997759498,
+        "user_s": 0.938336,
+        "system_s": 0.034964999999999996,
+        "max_rss_kib": 145408,
+        "minor_faults": 12427,
+        "major_faults": 29,
+        "voluntary_switches": 457,
+        "involuntary_switches": 154
+      }
+    }
+  },
+  "spark": {
+    "fresh_build_directory": {
+      "port": "spark",
+      "profile": "release",
+      "tool": "GNAT 16.1.0\nCopyright (C) 1996-2025, Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 3056808892,
+        "user_s": 2.8080879999999997,
+        "system_s": 0.13538899999999998,
+        "max_rss_kib": 87448,
+        "minor_faults": 38409,
+        "major_faults": 100,
+        "voluntary_switches": 728,
+        "involuntary_switches": 93
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "spark",
+      "profile": "release",
+      "tool": "GNAT 16.1.0\nCopyright (C) 1996-2025, Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 382121320,
+        "user_s": 0.319239,
+        "system_s": 0.018654999999999998,
+        "max_rss_kib": 22416,
+        "minor_faults": 7854,
+        "major_faults": 42,
+        "voluntary_switches": 362,
+        "involuntary_switches": 53
+      }
+    },
+    "single_function_edit": {
+      "port": "spark",
+      "profile": "release",
+      "tool": "GNAT 16.1.0\nCopyright (C) 1996-2025, Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1982433627,
+        "user_s": 1.816895,
+        "system_s": 0.088075,
+        "max_rss_kib": 91192,
+        "minor_faults": 27267,
+        "major_faults": 64,
+        "voluntary_switches": 545,
+        "involuntary_switches": 41
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "spark",
+      "profile": "release",
+      "tool": "GNAT 16.1.0\nCopyright (C) 1996-2025, Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1102820856,
+        "user_s": 0.9582609999999999,
+        "system_s": 0.073853,
+        "max_rss_kib": 67984,
+        "minor_faults": 20471,
+        "major_faults": 64,
+        "voluntary_switches": 544,
+        "involuntary_switches": 88
+      }
+    }
+  },
+  "rust": {
+    "fresh_build_directory": {
+      "port": "rust",
+      "profile": "release",
+      "tool": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1102766500,
+        "user_s": 1.160686,
+        "system_s": 0.059685999999999996,
+        "max_rss_kib": 180564,
+        "minor_faults": 20252,
+        "major_faults": 56,
+        "voluntary_switches": 633,
+        "involuntary_switches": 77
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "rust",
+      "profile": "release",
+      "tool": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4809427,
+        "user_s": 0.001243,
+        "system_s": 0.001237,
+        "max_rss_kib": 22416,
+        "minor_faults": 195,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 1
+      }
+    },
+    "single_function_edit": {
+      "port": "rust",
+      "profile": "release",
+      "tool": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1067547072,
+        "user_s": 1.129523,
+        "system_s": 0.061021,
+        "max_rss_kib": 180760,
+        "minor_faults": 18249,
+        "major_faults": 54,
+        "voluntary_switches": 587,
+        "involuntary_switches": 93
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "rust",
+      "profile": "release",
+      "tool": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0\nLLVM version: 23.1.5",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1103420242,
+        "user_s": 1.163002,
+        "system_s": 0.063341,
+        "max_rss_kib": 177080,
+        "minor_faults": 21845,
+        "major_faults": 59,
+        "voluntary_switches": 660,
+        "involuntary_switches": 80
+      }
+    }
+  },
+  "zig": {
+    "fresh_build_directory": {
+      "port": "zig",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 22141384709,
+        "user_s": 21.708016,
+        "system_s": 0.204762,
+        "max_rss_kib": 303428,
+        "minor_faults": 64731,
+        "major_faults": 35,
+        "voluntary_switches": 6277,
+        "involuntary_switches": 1481
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "zig",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4771845,
+        "user_s": 0.0010299999999999999,
+        "system_s": 0.002051,
+        "max_rss_kib": 22416,
+        "minor_faults": 197,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 1
+      }
+    },
+    "single_function_edit": {
+      "port": "zig",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 22879649213,
+        "user_s": 22.458979,
+        "system_s": 0.192719,
+        "max_rss_kib": 302788,
+        "minor_faults": 62211,
+        "major_faults": 27,
+        "voluntary_switches": 6267,
+        "involuntary_switches": 1256
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "zig",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 22948246717,
+        "user_s": 22.431519,
+        "system_s": 0.227046,
+        "max_rss_kib": 302308,
+        "minor_faults": 64053,
+        "major_faults": 34,
+        "voluntary_switches": 6236,
+        "involuntary_switches": 1937
+      }
+    }
+  },
+  "cx": {
+    "fresh_build_directory": {
+      "port": "cx",
+      "profile": "release",
+      "tool": "Ubuntu LLVM version 23.1.2\n  Optimized build.\ncx commit: b8a9f36bd215a53102d59e15ab173ea2d02331ae",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1181997411,
+        "user_s": 1.108035,
+        "system_s": 0.042191,
+        "max_rss_kib": 72744,
+        "minor_faults": 15924,
+        "major_faults": 38,
+        "voluntary_switches": 308,
+        "involuntary_switches": 31
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "cx",
+      "profile": "release",
+      "tool": "Ubuntu LLVM version 23.1.2\n  Optimized build.\ncx commit: b8a9f36bd215a53102d59e15ab173ea2d02331ae",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4444422,
+        "user_s": 0.0009029999999999999,
+        "system_s": 0.001803,
+        "max_rss_kib": 22416,
+        "minor_faults": 196,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "cx",
+      "profile": "release",
+      "tool": "Ubuntu LLVM version 23.1.2\n  Optimized build.\ncx commit: b8a9f36bd215a53102d59e15ab173ea2d02331ae",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1302147713,
+        "user_s": 1.244303,
+        "system_s": 0.033077999999999996,
+        "max_rss_kib": 72928,
+        "minor_faults": 9919,
+        "major_faults": 12,
+        "voluntary_switches": 107,
+        "involuntary_switches": 113
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "cx",
+      "profile": "release",
+      "tool": "Ubuntu LLVM version 23.1.2\n  Optimized build.\ncx commit: b8a9f36bd215a53102d59e15ab173ea2d02331ae",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1212757638,
+        "user_s": 1.156378,
+        "system_s": 0.032257,
+        "max_rss_kib": 72764,
+        "minor_faults": 11938,
+        "major_faults": 20,
+        "voluntary_switches": 175,
+        "involuntary_switches": 41
+      }
+    }
+  },
+  "carp": {
+    "fresh_build_directory": {
+      "port": "carp",
+      "profile": "release",
+      "tool": "v0.6.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 5587454071,
+        "user_s": 5.576228,
+        "system_s": 0.14721499999999998,
+        "max_rss_kib": 205008,
+        "minor_faults": 53363,
+        "major_faults": 46,
+        "voluntary_switches": 3475,
+        "involuntary_switches": 256
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "carp",
+      "profile": "release",
+      "tool": "v0.6.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4936595,
+        "user_s": 0.001371,
+        "system_s": 0.0013959999999999999,
+        "max_rss_kib": 22416,
+        "minor_faults": 195,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "carp",
+      "profile": "release",
+      "tool": "v0.6.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 5535418733,
+        "user_s": 5.5399899999999995,
+        "system_s": 0.143121,
+        "max_rss_kib": 204376,
+        "minor_faults": 53921,
+        "major_faults": 44,
+        "voluntary_switches": 3512,
+        "involuntary_switches": 150
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "carp",
+      "profile": "release",
+      "tool": "v0.6.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 5382545742,
+        "user_s": 5.396413,
+        "system_s": 0.148661,
+        "max_rss_kib": 204812,
+        "minor_faults": 54136,
+        "major_faults": 44,
+        "voluntary_switches": 3487,
+        "involuntary_switches": 118
+      }
+    }
+  },
+  "luma": {
+    "fresh_build_directory": {
+      "port": "luma",
+      "profile": "release",
+      "tool": "Luma Compiler v0.3.8",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1067125283,
+        "user_s": 0.9757319999999999,
+        "system_s": 0.053292,
+        "max_rss_kib": 71796,
+        "minor_faults": 13657,
+        "major_faults": 50,
+        "voluntary_switches": 433,
+        "involuntary_switches": 119
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "luma",
+      "profile": "release",
+      "tool": "Luma Compiler v0.3.8",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4411613,
+        "user_s": 0.0,
+        "system_s": 0.002571,
+        "max_rss_kib": 22416,
+        "minor_faults": 195,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "luma",
+      "profile": "release",
+      "tool": "Luma Compiler v0.3.8",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1121756151,
+        "user_s": 1.069866,
+        "system_s": 0.028846,
+        "max_rss_kib": 72152,
+        "minor_faults": 8686,
+        "major_faults": 26,
+        "voluntary_switches": 235,
+        "involuntary_switches": 24
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "luma",
+      "profile": "release",
+      "tool": "Luma Compiler v0.3.8",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1150370369,
+        "user_s": 1.087669,
+        "system_s": 0.034388,
+        "max_rss_kib": 71720,
+        "minor_faults": 10677,
+        "major_faults": 34,
+        "voluntary_switches": 298,
+        "involuntary_switches": 12
+      }
+    }
+  },
+  "ante": {
+    "fresh_build_directory": {
+      "port": "ante",
+      "profile": "release",
+      "tool": "ante 0.1.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 2089166451,
+        "user_s": 2.024255,
+        "system_s": 0.43817799999999996,
+        "max_rss_kib": 123324,
+        "minor_faults": 27422,
+        "major_faults": 44,
+        "voluntary_switches": 513,
+        "involuntary_switches": 175
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "ante",
+      "profile": "release",
+      "tool": "ante 0.1.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4749081,
+        "user_s": 0.0016619999999999998,
+        "system_s": 0.0008269999999999999,
+        "max_rss_kib": 22416,
+        "minor_faults": 195,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 1
+      }
+    },
+    "single_function_edit": {
+      "port": "ante",
+      "profile": "release",
+      "tool": "ante 0.1.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1932998601,
+        "user_s": 1.8866299999999998,
+        "system_s": 0.149451,
+        "max_rss_kib": 132688,
+        "minor_faults": 25971,
+        "major_faults": 44,
+        "voluntary_switches": 485,
+        "involuntary_switches": 183
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "ante",
+      "profile": "release",
+      "tool": "ante 0.1.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1741448818,
+        "user_s": 1.734779,
+        "system_s": 0.11775999999999999,
+        "max_rss_kib": 139072,
+        "minor_faults": 26539,
+        "major_faults": 44,
+        "voluntary_switches": 505,
+        "involuntary_switches": 212
+      }
+    }
+  },
+  "milo": {
+    "fresh_build_directory": {
+      "port": "milo",
+      "profile": "release",
+      "tool": "milo 0.3.0 (9cf648a)",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1836337305,
+        "user_s": 3.744849,
+        "system_s": 0.222744,
+        "max_rss_kib": 295424,
+        "minor_faults": 89980,
+        "major_faults": 28,
+        "voluntary_switches": 4384,
+        "involuntary_switches": 1800
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "milo",
+      "profile": "release",
+      "tool": "milo 0.3.0 (9cf648a)",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 5177083,
+        "user_s": 0.0,
+        "system_s": 0.002724,
+        "max_rss_kib": 22416,
+        "minor_faults": 196,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "milo",
+      "profile": "release",
+      "tool": "milo 0.3.0 (9cf648a)",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1657186566,
+        "user_s": 3.572481,
+        "system_s": 0.23087,
+        "max_rss_kib": 292556,
+        "minor_faults": 82950,
+        "major_faults": 20,
+        "voluntary_switches": 4376,
+        "involuntary_switches": 2087
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "milo",
+      "profile": "release",
+      "tool": "milo 0.3.0 (9cf648a)",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1713224452,
+        "user_s": 3.473499,
+        "system_s": 0.207175,
+        "max_rss_kib": 287368,
+        "minor_faults": 83279,
+        "major_faults": 28,
+        "voluntary_switches": 4573,
+        "involuntary_switches": 1393
+      }
+    }
+  },
+  "inko": {
+    "fresh_build_directory": {
+      "port": "inko",
+      "profile": "release",
+      "tool": "inko 0.22.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 1120814189,
+        "user_s": 3.019996,
+        "system_s": 0.207083,
+        "max_rss_kib": 164960,
+        "minor_faults": 19378,
+        "major_faults": 34,
+        "voluntary_switches": 14650,
+        "involuntary_switches": 1052
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "inko",
+      "profile": "release",
+      "tool": "inko 0.22.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 4847674,
+        "user_s": 0.001267,
+        "system_s": 0.0012619999999999999,
+        "max_rss_kib": 22416,
+        "minor_faults": 197,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "inko",
+      "profile": "release",
+      "tool": "inko 0.22.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 848999389,
+        "user_s": 1.018057,
+        "system_s": 0.155167,
+        "max_rss_kib": 155356,
+        "minor_faults": 14925,
+        "major_faults": 22,
+        "voluntary_switches": 15947,
+        "involuntary_switches": 124
+      },
+      "edit_verified": true
+    },
+    "dependency_edit": {
+      "port": "inko",
+      "profile": "release",
+      "tool": "inko 0.22.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 903998414,
+        "user_s": 1.07,
+        "system_s": 0.16937,
+        "max_rss_kib": 156108,
+        "minor_faults": 16905,
+        "major_faults": 30,
+        "voluntary_switches": 16204,
+        "involuntary_switches": 246
+      }
+    }
+  },
+  "aust": {
+    "fresh_build_directory": {
+      "port": "aust",
+      "profile": "release",
+      "tool": "0.2.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 3876152890,
+        "user_s": 3.805688,
+        "system_s": 0.032784,
+        "max_rss_kib": 104916,
+        "minor_faults": 14406,
+        "major_faults": 14,
+        "voluntary_switches": 143,
+        "involuntary_switches": 78
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "aust",
+      "profile": "release",
+      "tool": "0.2.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 5736291,
+        "user_s": 0.001088,
+        "system_s": 0.002182,
+        "max_rss_kib": 22416,
+        "minor_faults": 208,
+        "major_faults": 2,
+        "voluntary_switches": 29,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "aust",
+      "profile": "release",
+      "tool": "0.2.0",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 3513761693,
+        "user_s": 3.433373,
+        "system_s": 0.042720999999999995,
+        "max_rss_kib": 108304,
+        "minor_faults": 13265,
+        "major_faults": 14,
+        "voluntary_switches": 140,
+        "involuntary_switches": 285
+      },
+      "edit_verified": true
+    }
+  },
+  "asm": {
+    "fresh_build_directory": {
+      "port": "asm",
+      "profile": "release",
+      "tool": "GNU assembler (GNU Binutils) 2.46.1\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis program is free software; you may redistribute it under the terms of\nthe GNU General Public License version 3 or later.\nThis program has absolutely no warranty.\nThis assembler was configured for a target of `x86_64-pc-linux-gnu'.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 11468655,
+        "user_s": 0.006417,
+        "system_s": 0.001096,
+        "max_rss_kib": 22416,
+        "minor_faults": 705,
+        "major_faults": 7,
+        "voluntary_switches": 56,
+        "involuntary_switches": 0
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "asm",
+      "profile": "release",
+      "tool": "GNU assembler (GNU Binutils) 2.46.1\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis program is free software; you may redistribute it under the terms of\nthe GNU General Public License version 3 or later.\nThis program has absolutely no warranty.\nThis assembler was configured for a target of `x86_64-pc-linux-gnu'.",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 3553457,
+        "user_s": 0.000968,
+        "system_s": 0.000959,
+        "max_rss_kib": 22416,
+        "minor_faults": 191,
+        "major_faults": 2,
+        "voluntary_switches": 27,
+        "involuntary_switches": 0
+      }
+    }
+  },
+  "microc": {
+    "fresh_build_directory": {
+      "port": "microc",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 416895846,
+        "user_s": 0.36281199999999997,
+        "system_s": 0.052766,
+        "max_rss_kib": 120856,
+        "minor_faults": 15827,
+        "major_faults": 11,
+        "voluntary_switches": 325,
+        "involuntary_switches": 17
+      }
+    },
+    "unchanged_rebuild": {
+      "port": "microc",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 6984226,
+        "user_s": 0.002453,
+        "system_s": 0.001181,
+        "max_rss_kib": 22416,
+        "minor_faults": 346,
+        "major_faults": 4,
+        "voluntary_switches": 47,
+        "involuntary_switches": 0
+      }
+    },
+    "single_function_edit": {
+      "port": "microc",
+      "profile": "release",
+      "tool": "0.17.1",
+      "status": "built",
+      "exit_code": 0,
+      "time": {
+        "wall_ns": 393912650,
+        "user_s": 0.341509,
+        "system_s": 0.049156,
+        "max_rss_kib": 120596,
+        "minor_faults": 15928,
+        "major_faults": 11,
+        "voluntary_switches": 324,
+        "involuntary_switches": 53
+      },
+      "edit_verified": true
+    }
+  }
+}

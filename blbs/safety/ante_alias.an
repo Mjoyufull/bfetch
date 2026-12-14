@@ -1,0 +1,11 @@
+type Cell = item: I32
+
+read_after_write (first: ref Cell) (second: mut Cell): I32 =
+    before = first.item
+    second.item := 9
+    first.item - before
+
+main () =
+    var cell = Cell 42
+    var other = Cell 17
+    println (read_after_write (ref cell) (mut cell))

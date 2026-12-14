@@ -1,0 +1,10 @@
+@module "main"
+
+pub const main -> fn (argc: i64, argv: **byte) i64 {
+    let index: i64 = 1;
+    if (argc == 2 && argv[1][0] == '0') { index = 0; }
+    let cells: [i64; 1];
+    cells[0] = 42;
+    if (cells[index] == 42) { return 0; }
+    return 3;
+}

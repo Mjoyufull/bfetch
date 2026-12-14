@@ -1,0 +1,7 @@
+int main(string[] args) {
+    for i in 0..args.size() {
+        var buffer = StringBuf(args[i]);
+        if !buffer.empty() { continue; }
+    }
+    return 0;
+}

@@ -1,0 +1,61 @@
+from "std/args" import { args }
+from "std/io" import { writeStdout }
+
+fn borrowed(bytes: &Vec<u8>): i64 {
+    var sum = 0
+    for byte in bytes {
+        sum += byte as i64
+    }
+    return sum
+}
+
+fn owned(bytes: Vec<u8>): Vec<u8> {
+    var result = bytes
+    result.push(120)
+    return result
+}
+
+fn text_value(text: &string): i64 {
+    let alias = text.clone()
+    var sum = 0
+    for i in 0..alias.len {
+        sum += alias[i] as i64
+    }
+    return sum
+}
+
+pub fn main(): i32 {
+    let argv = args()
+    if argv.len != 3 { return 2 }
+    let count = argv[2].parseInt() ?? 0
+    let isText = argv[1] == "text"
+    let isBorrow = argv[1] == "borrow"
+    let isOwned = argv[1] == "owned"
+    let isBytes = argv[1] == "bytes"
+    var sum = 0
+    for i in 0..count {
+        let size = (i % 32) + 1
+        if isText {
+            var text = String.withCapacity(size)
+            for _ in 0..size { text.push(97) }
+            sum += text_value(text)
+        } else if isBorrow {
+            var bytes: Vec<u8> = Vec.new()
+            for _ in 0..size { bytes.push(97) }
+            sum += borrowed(bytes)
+        } else if isBytes {
+            var bytes: Vec<u8> = Vec.withCapacity(size)
+            for _ in 0..size { bytes.push(97) }
+            sum += borrowed(bytes)
+        } else if isOwned {
+            var bytes: Vec<u8> = Vec.new()
+            for _ in 0..size { bytes.push(97) }
+            sum += borrowed(owned(bytes))
+        } else {
+            return 2
+        }
+    }
+    let result = $"{sum}\n"
+    writeStdout(result)
+    return 0
+}

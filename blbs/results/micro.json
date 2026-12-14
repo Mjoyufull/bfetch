@@ -1,0 +1,432 @@
+{
+  "iterations": 20000,
+  "runs": 7,
+  "ports": {
+    "rust": {
+      "borrow": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 8662880,
+          "minimum": 8090727,
+          "maximum": 9323685,
+          "stdev": 373692.38605908287
+        },
+        "wait4_sample": {
+          "user_s": 0.002933,
+          "system_s": 0.00148,
+          "max_rss_kib": 2344.0,
+          "minor_faults": 99.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 3806,
+              "blocks": 14
+            },
+            "peak_live": {
+              "bytes": 1736,
+              "blocks": 3
+            },
+            "exit_live": {
+              "bytes": 548,
+              "blocks": 2
+            }
+          }
+        }
+      },
+      "owned": {
+        "checksum": 34410000,
+        "wall_ns": {
+          "median": 6461996,
+          "minimum": 4701227,
+          "maximum": 8886338,
+          "stdev": 1704338.3410313667
+        },
+        "wait4_sample": {
+          "user_s": 0.004161,
+          "system_s": 0.002085,
+          "max_rss_kib": 2188.0,
+          "minor_faults": 97.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 1.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 813805,
+              "blocks": 66889
+            },
+            "peak_live": {
+              "bytes": 1736,
+              "blocks": 3
+            },
+            "exit_live": {
+              "bytes": 548,
+              "blocks": 2
+            }
+          }
+        }
+      },
+      "bytes": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 3272721,
+          "minimum": 2891975,
+          "maximum": 4683298,
+          "stdev": 702476.4669985865
+        },
+        "wait4_sample": {
+          "user_s": 0.002607,
+          "system_s": 0.0,
+          "max_rss_kib": 2016.0,
+          "minor_faults": 96.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 333805,
+              "blocks": 20014
+            },
+            "peak_live": {
+              "bytes": 1736,
+              "blocks": 3
+            },
+            "exit_live": {
+              "bytes": 548,
+              "blocks": 2
+            }
+          }
+        }
+      },
+      "text": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 4387453,
+          "minimum": 3965820,
+          "maximum": 4778406,
+          "stdev": 242677.5068009865
+        },
+        "wait4_sample": {
+          "user_s": 0.001786,
+          "system_s": 0.000896,
+          "max_rss_kib": 2144.0,
+          "minor_faults": 97.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 663804,
+              "blocks": 40014
+            },
+            "peak_live": {
+              "bytes": 1736,
+              "blocks": 3
+            },
+            "exit_live": {
+              "bytes": 548,
+              "blocks": 2
+            }
+          }
+        }
+      }
+    },
+    "inko": {
+      "borrow": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 6098842,
+          "minimum": 5617438,
+          "maximum": 6176499,
+          "stdev": 207030.73799031953
+        },
+        "wait4_sample": {
+          "user_s": 0.002315,
+          "system_s": 0.017535,
+          "max_rss_kib": 2608.0,
+          "minor_faults": 187.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 752.0,
+          "involuntary_switches": 15.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 1031569,
+              "blocks": 20608
+            },
+            "peak_live": {
+              "bytes": 39791,
+              "blocks": 377
+            },
+            "exit_live": {
+              "bytes": 36993,
+              "blocks": 358
+            }
+          }
+        }
+      },
+      "owned": {
+        "checksum": 34410000,
+        "wall_ns": {
+          "median": 9934783,
+          "minimum": 8841680,
+          "maximum": 11260369,
+          "stdev": 746564.6267244684
+        },
+        "wait4_sample": {
+          "user_s": 0.011465,
+          "system_s": 0.035129,
+          "max_rss_kib": 2732.0,
+          "minor_faults": 239.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 1267.0,
+          "involuntary_switches": 20.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 1784067,
+              "blocks": 124983
+            },
+            "peak_live": {
+              "bytes": 39845,
+              "blocks": 378
+            },
+            "exit_live": {
+              "bytes": 36992,
+              "blocks": 358
+            }
+          }
+        }
+      },
+      "bytes": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 7662447,
+          "minimum": 6619314,
+          "maximum": 8600498,
+          "stdev": 753871.9777665929
+        },
+        "wait4_sample": {
+          "user_s": 0.002606,
+          "system_s": 0.018158,
+          "max_rss_kib": 2632.0,
+          "minor_faults": 202.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 992.0,
+          "involuntary_switches": 9.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 1201567,
+              "blocks": 40608
+            },
+            "peak_live": {
+              "bytes": 39813,
+              "blocks": 378
+            },
+            "exit_live": {
+              "bytes": 36992,
+              "blocks": 358
+            }
+          }
+        }
+      },
+      "text": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 7597683,
+          "minimum": 6805941,
+          "maximum": 8197881,
+          "stdev": 491486.9447961991
+        },
+        "wait4_sample": {
+          "user_s": 0.005765,
+          "system_s": 0.018258,
+          "max_rss_kib": 2492.0,
+          "minor_faults": 208.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 1086.0,
+          "involuntary_switches": 12.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 1851565,
+              "blocks": 60608
+            },
+            "peak_live": {
+              "bytes": 39859,
+              "blocks": 379
+            },
+            "exit_live": {
+              "bytes": 36991,
+              "blocks": 358
+            }
+          }
+        }
+      }
+    },
+    "milo": {
+      "borrow": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 9280306,
+          "minimum": 7890590,
+          "maximum": 9811459,
+          "stdev": 550160.5733800239
+        },
+        "wait4_sample": {
+          "user_s": 0.002679,
+          "system_s": 0.002653,
+          "max_rss_kib": 2028.0,
+          "minor_faults": 95.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 720335,
+              "blocks": 45014
+            },
+            "peak_live": {
+              "bytes": 237,
+              "blocks": 6
+            },
+            "exit_live": {
+              "bytes": 0,
+              "blocks": 0
+            }
+          }
+        }
+      },
+      "owned": {
+        "checksum": 34410000,
+        "wall_ns": {
+          "median": 2421561,
+          "minimum": 2185988,
+          "maximum": 2996411,
+          "stdev": 257331.82915878107
+        },
+        "wait4_sample": {
+          "user_s": 0.001429,
+          "system_s": 0.0,
+          "max_rss_kib": 2068.0,
+          "minor_faults": 96.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 790330,
+              "blocks": 46889
+            },
+            "peak_live": {
+              "bytes": 284,
+              "blocks": 6
+            },
+            "exit_live": {
+              "bytes": 0,
+              "blocks": 0
+            }
+          }
+        }
+      },
+      "bytes": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 2305076,
+          "minimum": 2164735,
+          "maximum": 2423658,
+          "stdev": 94396.03964971741
+        },
+        "wait4_sample": {
+          "user_s": 0.001259,
+          "system_s": 0.0,
+          "max_rss_kib": 1932.0,
+          "minor_faults": 96.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 1.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 330330,
+              "blocks": 20014
+            },
+            "peak_live": {
+              "bytes": 236,
+              "blocks": 5
+            },
+            "exit_live": {
+              "bytes": 0,
+              "blocks": 0
+            }
+          }
+        }
+      },
+      "text": {
+        "checksum": 32010000,
+        "wall_ns": {
+          "median": 2643787,
+          "minimum": 2361704,
+          "maximum": 3581267,
+          "stdev": 394200.0956287483
+        },
+        "wait4_sample": {
+          "user_s": 0.001576,
+          "system_s": 0.0,
+          "max_rss_kib": 2004.0,
+          "minor_faults": 94.0,
+          "major_faults": 2.0,
+          "voluntary_switches": 14.0,
+          "involuntary_switches": 0.0
+        },
+        "dhat": {
+          "exit_code": 0,
+          "metrics": {
+            "allocated": {
+              "bytes": 1340325,
+              "blocks": 60014
+            },
+            "peak_live": {
+              "bytes": 284,
+              "blocks": 6
+            },
+            "exit_live": {
+              "bytes": 0,
+              "blocks": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,97 @@
+Release
+=======
+c        built
+safe     built
+spark    built
+rust     built
+zig      built
+cx       built
+carp     built
+luma     built
+ante     built
+milo     built
+inko     built
+safe passed 15 live comparisons and 47 deterministic cases.
+spark passed 15 live comparisons and 47 deterministic cases.
+rust passed 15 live comparisons and 47 deterministic cases.
+zig passed 15 live comparisons and 47 deterministic cases.
+cx passed 15 live comparisons and 47 deterministic cases.
+carp passed 15 live comparisons and 47 deterministic cases.
+luma passed 15 live comparisons and 47 deterministic cases.
+ante passed 15 live comparisons and 47 deterministic cases.
+milo passed 15 live comparisons and 47 deterministic cases.
+inko passed 15 live comparisons and 47 deterministic cases.
+Canonical C matched 11 deterministic cases in a mount namespace.
+The C fixture comparison supplies a theme for fixture names without a distro identifier.
+
+Debug
+=====
+c        built
+safe     built
+spark    built
+rust     built
+zig      built
+cx       built
+carp     built
+luma     built
+ante     built
+milo     built
+inko     built
+safe passed 15 live comparisons and 23 deterministic cases.
+spark passed 15 live comparisons and 23 deterministic cases.
+rust passed 15 live comparisons and 23 deterministic cases.
+zig passed 15 live comparisons and 23 deterministic cases.
+cx passed 15 live comparisons and 23 deterministic cases.
+carp passed 15 live comparisons and 23 deterministic cases.
+luma passed 15 live comparisons and 23 deterministic cases.
+ante passed 15 live comparisons and 23 deterministic cases.
+milo passed 15 live comparisons and 23 deterministic cases.
+inko passed 15 live comparisons and 23 deterministic cases.
+Canonical C matched 11 deterministic cases in a mount namespace.
+The C fixture comparison supplies a theme for fixture names without a distro identifier.
+
+Safety conformance
+==================
+safe debug use_after_free compile-time rejection
+safe debug double_free compile-time rejection
+safe debug leak compile-time rejection
+safe debug bounds mandatory runtime rejection
+rust debug use_after_move compile-time rejection
+rust debug dangling_stack compile-time rejection
+rust debug data_race compile-time rejection
+rust debug bounds mandatory runtime rejection
+rust debug aliased_mutation compile-time rejection
+rust debug uninitialized_read compile-time rejection
+rust debug integer_overflow mandatory runtime rejection
+zig debug bounds mandatory runtime rejection
+zig debug integer_overflow mandatory runtime rejection
+ante debug aliased_mutation permitted but defined behavior
+cx debug bounds mandatory runtime rejection
+carp debug bounds permitted but defined behavior
+luma debug bounds unchecked undefined behavior
+milo debug bounds mandatory runtime rejection
+inko debug bounds permitted but defined behavior
+safe release use_after_free compile-time rejection
+safe release double_free compile-time rejection
+safe release leak compile-time rejection
+safe release bounds mandatory runtime rejection
+rust release use_after_move compile-time rejection
+rust release dangling_stack compile-time rejection
+rust release data_race compile-time rejection
+rust release bounds mandatory runtime rejection
+rust release aliased_mutation compile-time rejection
+rust release uninitialized_read compile-time rejection
+rust release integer_overflow mandatory runtime rejection
+zig release bounds mandatory runtime rejection
+zig release integer_overflow mandatory runtime rejection
+ante release aliased_mutation permitted but defined behavior
+cx release bounds mandatory runtime rejection
+carp release bounds permitted but defined behavior
+luma release bounds unchecked undefined behavior
+milo release bounds mandatory runtime rejection
+inko release bounds permitted but defined behavior
+
+The Luma bounds classification uses generated C and an in-range control.
+The installed Ante LLVM backend panicked with 'No incoming for block b24'. The C backend passed the full suite.
+
+The descriptor pass found three inherited descriptors at exit in every measured executable except Inko. Inko had one additional descriptor from epoll_create1 in its runtime.
